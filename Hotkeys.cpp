@@ -16,6 +16,8 @@
 #include "Settings.h"
 #include "Messages.h"
 #include "Widget.h"
+#include "Overlay.h"
+#include "ActivationStates.h"
 
 namespace
 {
@@ -129,11 +131,42 @@ namespace
 	};
 	ToggleTask g_toggleTask;
 
+	// Teste das animacoes de ativacao dentro do jogo: muda iActivationForceState (0 = desligado, depois cada estado do OAR)
+	void StepState(int dir)
+	{
+		int cur = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
+		int idx = 0;
+		if (cur > 0)
+			for (int i = 0; i < ActivationStates::kCount; i++)
+				if (ActivationStates::kStates[i] == cur) idx = i + 1;
+		int total = ActivationStates::kCount + 1;
+		idx = (idx + dir + total) % total;
+		int next = (idx == 0) ? 0 : ActivationStates::kStates[idx - 1];
+		ESDSettings::SetFloat("iActivationForceState", (float)next);
+		ESDSettings::Save();
+		char msg[96];
+		if (next == 0) sprintf(msg, "Activation test: off");
+		else sprintf(msg, "Activation test: %d %s", next, ActivationStates::Name(next));
+		Overlay::Push(msg);
+	}
+
+	class StateTask : public TaskDelegate
+	{
+		int m_dir;
+	public:
+		explicit StateTask(int dir) : m_dir(dir) {}
+		virtual void Run() override { StepState(m_dir); }
+		virtual void Dispose() override {}
+	};
+	StateTask g_upTask(+1);
+	StateTask g_downTask(-1);
+
 	DWORD WINAPI Watch(LPVOID)
 	{
 		bool mealsDown = false;
 		int tick = 0;
-		UINT mealsVk = 0, toggleVk = 0;
+		UINT mealsVk = 0, toggleVk = 0, upVk = 0, downVk = 0;
+		bool upDown = false, downDown = false;
 		DWORD holdMs = 600, toggleSince = 0;
 		bool toggleFired = false;
 		for (;;)
@@ -143,10 +176,12 @@ namespace
 			{
 				mealsVk = VirtualKey((int)ESDSettings::GetFloat("iMealsHotkey", 0.0f));
 				toggleVk = VirtualKey((int)ESDSettings::GetFloat("iWidgetToggleKey", 21.0f));
+				upVk = VirtualKey((int)ESDSettings::GetFloat("iActivationUpKey", 78.0f));
+				downVk = VirtualKey((int)ESDSettings::GetFloat("iActivationDownKey", 74.0f));
 				float s = ESDSettings::GetFloat("fWidgetToggleSeconds", 0.6f);
 				holdMs = (DWORD)((s < 0.2f ? 0.2f : s) * 1000.0f);
 			}
-			if (!GameHasFocus()) { mealsDown = false; toggleSince = 0; toggleFired = false; continue; }
+			if (!GameHasFocus()) { mealsDown = false; toggleSince = 0; toggleFired = false; upDown = downDown = false; continue; }
 
 			const SKSEPlugin *plugin = SKSEPlugin::GetSingleton();
 			const SKSETaskInterface *task = plugin ? plugin->GetInterface<SKSETaskInterface>() : nullptr;
@@ -172,6 +207,19 @@ namespace
 					}
 				}
 				else { toggleSince = 0; toggleFired = false; }
+			}
+
+			if (upVk)
+			{
+				bool down = (GetAsyncKeyState((int)upVk) & 0x8000) != 0;
+				if (down && !upDown && task) task->AddTask(&g_upTask);
+				upDown = down;
+			}
+			if (downVk)
+			{
+				bool down = (GetAsyncKeyState((int)downVk) & 0x8000) != 0;
+				if (down && !downDown && task) task->AddTask(&g_downTask);
+				downDown = down;
 			}
 		}
 		return 0;
