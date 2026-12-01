@@ -134,66 +134,109 @@ namespace
 
 
 	//-----------------------------------------------------------
-	// Activation Animations: funcoes nativas que os scripts do mod esperam da DLL (versao 1, segura).
-	// A DLL original decide aqui que animacao tocar; nesta versao diz sempre "sem animacao", e os scripts
-	// fazem a ativacao normal por PickUpObj.
+	// Activation Animations: funcoes nativas que os scripts do mod esperam da DLL (versao de teste, segura).
+	// IMPORTANTE: estas funcoes correm na thread dos scripts; tudo o que mexe no jogador ou no objeto
+	// (variaveis e eventos de animacao, ativacao) e feito numa tarefa da thread principal do jogo.
 	//-----------------------------------------------------------
-	typedef _NativeFunction<TESObjectREFR, bool, TESObjectREFR *, bool> ActivateNative;
+	typedef _NativeFunction<TESObjectREFR, bool, TESObjectREFR *, bool>		ActivateNative;
+	typedef _NativeFunction<TESObjectREFR, void, BSFixedString, SInt32>	SetVarIntNative;
+	typedef _NativeFunction<TESObjectREFR, void, BSFixedString, float>		SetVarFloatNative;
+
 	UInt32 g_pickTarget = 0;
 	DWORD  g_pickTime = 0;
 
-	typedef _NativeFunction<TESObjectREFR, void, BSFixedString, SInt32>	SetVarIntNative;
-	typedef _NativeFunction<TESObjectREFR, void, BSFixedString, float>	SetVarFloatNative;
+	TESObjectREFR *AsRef(UInt32 id)
+	{
+		TESForm *f = id ? LookupFormByID(id) : NULL;
+		if (f && (f->formType == FormType::Reference || f->formType == FormType::Character))
+			return static_cast<TESObjectREFR *>(f);
+		return NULL;
+	}
+
+	class PickUpTask : public TaskDelegate
+	{
+		UInt32 m_target, m_activator;
+	public:
+		PickUpTask(UInt32 t, UInt32 a) : m_target(t), m_activator(a) {}
+		virtual void Run() override
+		{
+			TESObjectREFR *target = AsRef(m_target), *activator = AsRef(m_activator);
+			if (!target || !activator || !g_skyrimVM) return;
+			VMState *state = g_skyrimVM->GetState();
+			if (!state) return;
+			ActivateNative *fn = (ActivateNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "Activate");
+			if (!fn || !fn->Validate(state)) { _MESSAGE("ESD: [ativacao] nao encontrei ObjectReference.Activate"); return; }
+			_MESSAGE("ESD: [ativacao] PickUpObj: a ativar %08X", m_target);
+			(*fn)(state, 0, target, activator, true);
+		}
+		virtual void Dispose() override { delete this; }
+	};
+
+	class PlayStateTask : public TaskDelegate
+	{
+		int m_state; float m_speed;
+	public:
+		PlayStateTask(int s, float sp) : m_state(s), m_speed(sp) {}
+		virtual void Run() override
+		{
+			if (!g_thePlayer || !g_skyrimVM) return;
+			VMState *state = g_skyrimVM->GetState();
+			if (!state) return;
+			SetVarIntNative *setInt = (SetVarIntNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAnimationVariableInt");
+			SetVarFloatNative *setFloat = (SetVarFloatNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAnimationVariableFloat");
+			if (!setInt || !setInt->Validate(state) || !setFloat || !setFloat->Validate(state))
+			{
+				_MESSAGE("ESD: [ativacao] nao encontrei SetAnimationVariableInt/Float (assinatura diferente); nao posso tocar a animacao");
+				return;
+			}
+			_MESSAGE("ESD: [ativacao] a por iESDActivateAnimsState=%d", m_state);
+			(*setInt)(state, 0, (TESObjectREFR *)g_thePlayer, BSFixedString("iESDActivateAnimsState"), (SInt32)m_state);
+			(*setFloat)(state, 0, (TESObjectREFR *)g_thePlayer, BSFixedString("fESDPlayBackSpeed"), m_speed);
+			bool door = (m_state == 10 || m_state == 11 || (m_state >= 32 && m_state <= 35));
+			const char *ev = door ? "ESDInteractionsDoorStart" : "ESDInteractionsStart";
+			bool ok = Animations::SendEvent(ev);
+			_MESSAGE("ESD: [ativacao] estado %d: evento %s %s", m_state, ev, ok ? "enviado" : "recusado pelo jogo");
+		}
+		virtual void Dispose() override { delete this; }
+	};
+
+	void QueueTask(TaskDelegate *t)
+	{
+		const SKSEPlugin *plugin = SKSEPlugin::GetSingleton();
+		const SKSETaskInterface *task = plugin ? plugin->GetInterface<SKSETaskInterface>() : NULL;
+		if (task) task->AddTask(t); else delete t;
+	}
 
 	// bool RegisterForInteractionAnimation(ObjectReference obj, int perkType)
-	// Modo de teste: com iActivationForceState > 0 poe a variavel iESDActivateAnimsState e envia o evento de inicio.
-	// Sem isso (automatico ainda por fazer) devolve false e o script faz a ativacao normal.
+	// Teste: com iActivationForceState > 0 poe a variavel iESDActivateAnimsState e envia o evento de inicio (na thread principal).
+	// Caso contrario devolve false e o script faz a ativacao normal por PickUpObj.
 	bool N_ActRegister(TESObjectREFR *obj, SInt32 perkType)
 	{
-		if (!obj || !g_thePlayer || !g_skyrimVM) return false;
+		if (!obj || !g_thePlayer) return false;
 
 		if (ESDSettings::GetFloat("bActivationLog", 1.0f) != 0.0f)
 		{
 			TESForm *base = obj->baseForm;
 			float dx = obj->pos.x - g_thePlayer->pos.x, dy = obj->pos.y - g_thePlayer->pos.y, dz = obj->pos.z - g_thePlayer->pos.z;
-			_MESSAGE("ESD: [ativacao] obj=%08X base=%08X tipo=%d nome='%s' perk=%d dist=%.0f dz=%.0f", obj->formID, base ? base->formID : 0,
-				base ? (int)base->formType : -1, base && base->GetName() ? base->GetName() : "", (int)perkType,
-				sqrtf(dx * dx + dy * dy), dz);
+			_MESSAGE("ESD: [ativacao] obj=%08X base=%08X tipo=%d perk=%d dist=%.0f dz=%.0f", obj->formID, base ? base->formID : 0,
+				base ? (int)base->formType : -1, (int)perkType, sqrtf(dx * dx + dy * dy), dz);
 		}
 
 		int forced = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
 		if (forced <= 0 || !Animations::CanPlayNow()) return false;
-
-		VMState *state = g_skyrimVM->GetState();
-		if (!state) return false;
-		SetVarIntNative *setInt = (SetVarIntNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAnimationVariableInt");
-		SetVarFloatNative *setFloat = (SetVarFloatNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAnimationVariableFloat");
-		if (!setInt || !setInt->Validate(state) || !setFloat || !setFloat->Validate(state))
-		{
-			_MESSAGE("ESD: [ativacao] nao encontrei SetAnimationVariableInt/Float (assinatura diferente); nao posso tocar a animacao");
-			return false;
-		}
-		(*setInt)(state, 0, (TESObjectREFR *)g_thePlayer, BSFixedString("iESDActivateAnimsState"), (SInt32)forced);
-		(*setFloat)(state, 0, (TESObjectREFR *)g_thePlayer, BSFixedString("fESDPlayBackSpeed"), ESDSettings::GetFloat("fActivationSpeed", 1.0f));
-		bool door = (forced == 10 || forced == 11 || (forced >= 32 && forced <= 35));
-		bool ok = Animations::SendEvent(door ? "ESDInteractionsDoorStart" : "ESDInteractionsStart");
-		_MESSAGE("ESD: [ativacao] estado %d forcado: evento %s %s", forced, door ? "ESDInteractionsDoorStart" : "ESDInteractionsStart", ok ? "enviado" : "recusado pelo jogo");
-		return ok;
+		QueueTask(new PlayStateTask(forced, ESDSettings::GetFloat("fActivationSpeed", 1.0f)));
+		return true;
 	}
 
-	// PickUpObj(target, activator): ativacao normal do objeto (o original chama ActivateRef; aqui Activate com processamento por omissao)
+	// PickUpObj(target, activator): ativacao normal do objeto, na thread principal
 	void N_ActPickUp(TESObjectREFR *target, TESObjectREFR *activator)
 	{
-		if (!target || !activator || !g_skyrimVM) return;
+		if (!target || !activator) return;
 		DWORD now = GetTickCount();
 		if (target->formID == g_pickTarget && now - g_pickTime < 1000) return;		// trava de seguranca contra ciclos
 		g_pickTarget = target->formID;
 		g_pickTime = now;
-		VMState *state = g_skyrimVM->GetState();
-		if (!state) return;
-		ActivateNative *fn = (ActivateNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "Activate");
-		if (!fn || !fn->Validate(state)) { _MESSAGE("ESD: nao encontrei ObjectReference.Activate; PickUpObj nao faz nada"); return; }
-		(*fn)(state, 0, target, activator, true);
+		QueueTask(new PickUpTask(target->formID, activator->formID));
 	}
 
 	void N_ActFixAngle(TESObjectREFR *ref, float angle) {}		// so e chamada durante uma animacao (ainda nao ha)
