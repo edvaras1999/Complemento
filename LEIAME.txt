@@ -1,18 +1,18 @@
 ESD-LE - ficheiros alterados (zip unico)
 ========================================
-Copia os ficheiros para a raiz do repositorio (substituem) e corre o workflow.
+Copia todos os ficheiros do zip para a raiz do repositorio (substituem) e corre o workflow.
 
-TESTE DAS ANIMACOES DE ATIVACAO SEM SAIR DO JOGO (nao precisas de Alt+Tab)
-  Tecla + do teclado numerico: proximo estado.   Tecla - do teclado numerico: estado anterior.
-  O nome do estado aparece no centro do ecra, por exemplo "Activation test: 34 DoorPullOpen".
-  Depois ativa uma porta, alavanca, bau... e a animacao desse estado deve tocar.
-  Para desligar, volta ao inicio ("Activation test: off"). As teclas podem mudar no Settings.json (iActivationUpKey / iActivationDownKey).
+ANIMACOES DE ATIVACAO - ESCOLHA AUTOMATICA (versao 1)
+  A DLL escolhe sozinha o estado iESDActivateAnimsState conforme o objeto que ativas, sem testes:
+    portas: puxar para abrir (34), puxar/empurrar para fechar (33/35) conforme o lado em que estas; trancadas: sem animacao
+    contentores: guarda-roupa (30), mesa de cabeceira (29), armario (31), ou agachar (1) / de pe (3) / pontas dos pes (36) pela altura
+    itens no chao (armas, armaduras, pocoes, livros, ingredientes, chaves, pergaminhos...): pela altura
+    cadaveres: agachar (1)
+    ativadores pelo nome: alavanca (25/27), corrente (5/6), barra (7/8), botao (4), pilar (9), roda de puzzle (17-22),
+      vitrine (15/16), jaula (13/14), santuario/altar (12 rezar)
+  As regras sao heuristicas sobre o tipo, o nome, o estado da porta e a posicao; os valores sao os do teu OAR.
+  Cada ativacao escreve no ESDPlugin.log: "[ativacao] regra: tipo=... nome=... -> estado N".
+  Se uma animacao tocar na situacao errada, diz-me o objeto (nome) e a animacao que esperavas.
 
-  Estados: 1 Croucnhing, 2 Jumping, 3 Standing, 4 DweButton, 5 PullChain, 6 LowPullChain, 7 PullBar, 8 LowPullBar,
-  9 PuzzlePillar, 10 DoorBarOpen, 11 DoorBarClose, 12 Praying, 13 CageOpen, 14 CageClose, 15 DisplayCaseOpen,
-  16 DisplayCaseClose, 17-22 PuzzleWheel*, 23 LeverLeft, 24 LeverRight, 25 LeverFront, 26 LeverBack, 27 LeverUp,
-  28 LeverDown, 29 Endtable, 30 Wardrobe, 31 Cupboard, 33 DoorPullClose, 34 DoorPullOpen, 35 DoorPushClose,
-  36 Tiptoe, 300 Croucnhing type2, 1000 ForcedLockPicking, 1001 ForcedLockPickingHigh.
-
-  A cada ativacao o ESDPlugin.log regista o objeto ("[ativacao] obj=... base=... tipo=... nome=... perk=... dist=... dz=...").
-  Envia-me o log depois de ativares varios objetos.
+  Para desligar o automatico: Settings.json > "port" > "bActivationAuto": 0 (so com o jogo fechado).
+  As teclas + e - do teclado numerico continuam a forcar um estado (teste).

@@ -140,6 +140,7 @@ namespace
 		Add("port", "fActivationSpeed", 1.0f);			// velocidade da animacao de ativacao (fESDPlayBackSpeed)
 		Add("port", "iActivationUpKey", 78);			// tecla do teste: proximo estado de ativacao (78 = + do teclado numerico)
 		Add("port", "iActivationDownKey", 74);			// tecla do teste: estado anterior (74 = - do teclado numerico)
+		Add("port", "bActivationAuto", 1);			// 1 = escolhe sozinho a animacao de ativacao conforme o objeto; 0 = so o modo de teste
 		Add("port", "bActivationLog", 1);				// 1 = regista no log o que o jogo sabe de cada objeto ativado (para afinar as regras)
 		Add("port", "bWidgetUserHidden", 0);		// estado atual: 1 = widgets escondidos pelo jogador
 

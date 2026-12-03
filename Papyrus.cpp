@@ -9,6 +9,7 @@
 #include "Widget.h"
 #include "Food.h"
 #include "Animations.h"
+#include "Activation.h"
 #include "Messages.h"
 #include <Skyrim/Forms/TESObjectREFR.h>
 #include <Skyrim/Forms/PlayerCharacter.h>
@@ -223,8 +224,15 @@ namespace
 		}
 
 		int forced = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
-		if (forced <= 0 || !Animations::CanPlayNow()) return false;
-		QueueTask(new PlayStateTask(forced, ESDSettings::GetFloat("fActivationSpeed", 1.0f)));
+		if (!Animations::CanPlayNow()) return false;
+		int chosen = forced;
+		if (chosen <= 0 && ESDSettings::GetFloat("bActivationAuto", 1.0f) != 0.0f && g_skyrimVM)
+		{
+			VMState *state = g_skyrimVM->GetState();
+			chosen = state ? Activation::Choose(state, obj, (int)perkType) : 0;
+		}
+		if (chosen <= 0) return false;
+		QueueTask(new PlayStateTask(chosen, ESDSettings::GetFloat("fActivationSpeed", 1.0f)));
 		return true;
 	}
 
