@@ -1,6 +1,5 @@
 #include <SKSE.h>
 #include <SKSE/DebugLog.h>
-#include <SKSE/Utilities.h>
 #include <Skyrim/Forms/TESForm.h>
 #include <Skyrim/Forms/Actor.h>
 #include <Skyrim/Forms/PlayerCharacter.h>
@@ -353,13 +352,17 @@ namespace Animations
 	{
 		if (!g_thePlayer || !name) return false;
 		IAnimationGraphManagerHolder *holder = static_cast<IAnimationGraphManagerHolder *>(static_cast<Actor *>(g_thePlayer));
-		return CALL_MEMBER_FN(holder, SetAnimationVariableInt)(BSFixedString(name), (SInt32)value);
+		typedef bool (__thiscall *SetAnimationVariableIntFn)(IAnimationGraphManagerHolder *, const BSFixedString &, SInt32);
+		const UInt32 address = 0x00650C80; // Skyrim LE 1.9.32
+		return reinterpret_cast<SetAnimationVariableIntFn>(address)(holder, BSFixedString(name), (SInt32)value);
 	}
 
 	bool SetVarFloat(const char *name, float value)
 	{
 		if (!g_thePlayer || !name) return false;
 		IAnimationGraphManagerHolder *holder = static_cast<IAnimationGraphManagerHolder *>(static_cast<Actor *>(g_thePlayer));
-		return CALL_MEMBER_FN(holder, SetAnimationVariableFloat)(BSFixedString(name), value);
+		typedef bool (__thiscall *SetAnimationVariableFloatFn)(IAnimationGraphManagerHolder *, const BSFixedString &, float);
+		const UInt32 address = 0x00650CA0; // Skyrim LE 1.9.32
+		return reinterpret_cast<SetAnimationVariableFloatFn>(address)(holder, BSFixedString(name), value);
 	}
 }
