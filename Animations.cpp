@@ -1,5 +1,6 @@
 #include <SKSE.h>
 #include <SKSE/DebugLog.h>
+#include <SKSE/Utilities.h>
 #include <Skyrim/Forms/TESForm.h>
 #include <Skyrim/Forms/Actor.h>
 #include <Skyrim/Forms/PlayerCharacter.h>
