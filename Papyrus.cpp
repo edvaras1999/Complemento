@@ -180,23 +180,14 @@ namespace
 		PlayStateTask(int s, float sp) : m_state(s), m_speed(sp) {}
 		virtual void Run() override
 		{
-			if (!g_thePlayer || !g_skyrimVM) return;
-			VMState *state = g_skyrimVM->GetState();
-			if (!state) return;
-			SetVarIntNative *setInt = (SetVarIntNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAnimationVariableInt");
-			SetVarFloatNative *setFloat = (SetVarFloatNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAnimationVariableFloat");
-			if (!setInt || !setInt->Validate(state) || !setFloat || !setFloat->Validate(state))
-			{
-				_MESSAGE("ESD: [ativacao] nao encontrei SetAnimationVariableInt/Float (assinatura diferente); nao posso tocar a animacao");
-				return;
-			}
+			if (!g_thePlayer) return;
 			_MESSAGE("ESD: [ativacao] a por iESDActivateAnimsState=%d", m_state);
-			(*setInt)(state, 0, (TESObjectREFR *)g_thePlayer, BSFixedString("iESDActivateAnimsState"), (SInt32)m_state);
-			(*setFloat)(state, 0, (TESObjectREFR *)g_thePlayer, BSFixedString("fESDPlayBackSpeed"), m_speed);
+			bool a = Animations::SetVarInt("iESDActivateAnimsState", m_state);
+			bool b = Animations::SetVarFloat("fESDPlayBackSpeed", m_speed);
 			bool door = (m_state == 10 || m_state == 11 || (m_state >= 32 && m_state <= 35));
 			const char *ev = door ? "ESDInteractionsDoorStart" : "ESDInteractionsStart";
 			bool ok = Animations::SendEvent(ev);
-			_MESSAGE("ESD: [ativacao] estado %d: evento %s %s", m_state, ev, ok ? "enviado" : "recusado pelo jogo");
+			_MESSAGE("ESD: [ativacao] estado=%d velocidade=%d; evento %s %s", a ? 1 : 0, b ? 1 : 0, ev, ok ? "enviado" : "recusado pelo jogo");
 		}
 		virtual void Dispose() override { delete this; }
 	};

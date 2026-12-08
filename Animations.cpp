@@ -3,6 +3,7 @@
 #include <Skyrim/Forms/TESForm.h>
 #include <Skyrim/Forms/Actor.h>
 #include <Skyrim/Forms/PlayerCharacter.h>
+#include <Skyrim/Animation/IAnimationGraphManagerHolder.h>
 #include <SKSE/PapyrusInvoke.h>
 #include <Skyrim/SkyrimVM.h>
 #include <Skyrim/FileIO/TESFile.h>
@@ -345,5 +346,19 @@ namespace Animations
 		if (!g_thePlayer || !eventName) return false;
 		BSFixedString ev(eventName);
 		return g_thePlayer->SendAnimationEvent(ev);
+	}
+
+	bool SetVarInt(const char *name, int value)
+	{
+		if (!g_thePlayer || !name) return false;
+		IAnimationGraphManagerHolder *holder = static_cast<IAnimationGraphManagerHolder *>(static_cast<Actor *>(g_thePlayer));
+		return CALL_MEMBER_FN(holder, SetAnimationVariableInt)(BSFixedString(name), (SInt32)value);
+	}
+
+	bool SetVarFloat(const char *name, float value)
+	{
+		if (!g_thePlayer || !name) return false;
+		IAnimationGraphManagerHolder *holder = static_cast<IAnimationGraphManagerHolder *>(static_cast<Actor *>(g_thePlayer));
+		return CALL_MEMBER_FN(holder, SetAnimationVariableFloat)(BSFixedString(name), value);
 	}
 }
