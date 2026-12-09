@@ -215,13 +215,19 @@ namespace
 		}
 
 		int forced = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
-		if (!Animations::CanPlayNow()) return false;
-		int chosen = forced;
-		if (chosen <= 0 && ESDSettings::GetFloat("bActivationAuto", 1.0f) != 0.0f && g_skyrimVM)
+		bool canPlay = Animations::CanPlayNow();
+		bool autoOn = ESDSettings::GetFloat("bActivationAuto", 1.0f) != 0.0f;
+		int chosen = 0;
+		if (canPlay)
 		{
-			VMState *state = g_skyrimVM->GetState();
-			chosen = state ? Activation::Choose(state, obj, (int)perkType) : 0;
+			chosen = forced;
+			if (chosen <= 0 && autoOn && g_skyrimVM)
+			{
+				VMState *state = g_skyrimVM->GetState();
+				chosen = state ? Activation::Choose(state, obj, (int)perkType) : 0;
+			}
 		}
+		_MESSAGE("ESD: [ativacao] decisao: forcado=%d auto=%d podeTocar=%d -> estado %d", forced, autoOn ? 1 : 0, canPlay ? 1 : 0, chosen);
 		if (chosen <= 0) return false;
 		QueueTask(new PlayStateTask(chosen, ESDSettings::GetFloat("fActivationSpeed", 1.0f)));
 		return true;

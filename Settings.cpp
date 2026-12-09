@@ -322,6 +322,9 @@ namespace ESDSettings
 			else
 				_MESSAGE("ESD: Settings.json carregado");
 		}
+		// o teste forcado das animacoes de ativacao comeca sempre desligado (senao a escolha automatica nunca corria)
+		std::map<std::string, size_t>::iterator ft = g_index.find("iactivationforcestate");
+		if (ft != g_index.end()) g_entries[ft->second].num = 0.0f;
 		LeaveCriticalSection(&g_cs);
 	}
 
