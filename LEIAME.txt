@@ -1,18 +1,16 @@
 ESD-LE - ficheiros alterados (zip unico)
 ========================================
-Copia todos os ficheiros do zip para a raiz do repositorio (substituem) e corre o workflow.
+Copia os 4 ficheiros para a raiz do repositorio (substituem) e corre o workflow.
 
-ANIMACOES DE ATIVACAO - ESCOLHA AUTOMATICA (versao 1)
-  A DLL escolhe sozinha o estado iESDActivateAnimsState conforme o objeto que ativas, sem testes:
-    portas: puxar para abrir (34), puxar/empurrar para fechar (33/35) conforme o lado em que estas; trancadas: sem animacao
-    contentores: guarda-roupa (30), mesa de cabeceira (29), armario (31), ou agachar (1) / de pe (3) / pontas dos pes (36) pela altura
-    itens no chao (armas, armaduras, pocoes, livros, ingredientes, chaves, pergaminhos...): pela altura
-    cadaveres: agachar (1)
-    ativadores pelo nome: alavanca (25/27), corrente (5/6), barra (7/8), botao (4), pilar (9), roda de puzzle (17-22),
-      vitrine (15/16), jaula (13/14), santuario/altar (12 rezar)
-  As regras sao heuristicas sobre o tipo, o nome, o estado da porta e a posicao; os valores sao os do teu OAR.
-  Cada ativacao escreve no ESDPlugin.log: "[ativacao] regra: tipo=... nome=... -> estado N".
-  Se uma animacao tocar na situacao errada, diz-me o objeto (nome) e a animacao que esperavas.
+CLASSIFICACAO DOS OBJETOS PELAS LISTAS DO IMMERSIVE INTERACTIONS (LE)
+  O ImmersiveInteractions.esp tem listas de objetos do jogo por categoria. A DLL usa essas listas (116 objetos) para saber
+  o tipo de cada objeto pelo codigo, antes das regras por nome:
+    alavancas (7), botoes (3), correntes (9), barras (2), pilares (8), rodas de puzzle pequenas/medias/grandes (6+6+6),
+    santuarios e pedras (26), barris e coisas no chao (31), contentores especiais (12).
+  Alavancas e rodas grandes escolhem a variante pela posicao do jogador em relacao ao objeto (frente, tras, esquerda, direita).
+  O log marca "(lista)" nas ativacoes classificadas por esta tabela. Mod nao precisa de estar instalado: so se usa a tabela.
 
-  Para desligar o automatico: Settings.json > "port" > "bActivationAuto": 0 (so com o jogo fechado).
-  As teclas + e - do teclado numerico continuam a forcar um estado (teste).
+IMPORTANTE - AINDA FALTA SABER PORQUE O OAR TOCA SEMPRE A MESMA ANIMACAO
+  A DLL poe a variavel iESDActivateAnimsState e envia o evento (o log confirma). Quem escolhe a animacao pelo numero e o OAR.
+  Envia-me o ficheiro de registo do OAR (em Documents\My Games\Skyrim\SKSE\, normalmente "OpenAnimationReplacer.log")
+  para ver se ele le as condicoes dos teus ficheiros.

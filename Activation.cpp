@@ -11,9 +11,15 @@
 
 #include "Activation.h"
 #include "Settings.h"
+#include "ActivationForms.h"
+#include <Skyrim/FileIO/TESFile.h>
+#include <Skyrim/FileIO/TESDataHandler.h>
+#include <map>
 
 namespace
 {
+	std::map<UInt32, int> g_category;		// codigo de base -> categoria (ActivationForms)
+
 	typedef _NativeFunction<TESObjectREFR, SInt32>	GetOpenStateNative;
 	typedef _NativeFunction<TESObjectREFR, bool>	IsLockedNative;
 
@@ -89,10 +95,62 @@ namespace
 		if (Has(name, "shrine") || Has(name, "altar") || Has(name, "pray"))	return 12;
 		return 0;
 	}
+
+	// Angulo (graus, -180..180) entre a frente do objeto e a direcao do objeto para o jogador
+	float RelAngle(TESObjectREFR *obj)
+	{
+		const double kPi = 3.14159265358979323846;
+		double ang = atan2((double)(g_thePlayer->pos.x - obj->pos.x), (double)(g_thePlayer->pos.y - obj->pos.y)) - (double)obj->rot.z;
+		while (ang > kPi) ang -= 2.0 * kPi;
+		while (ang < -kPi) ang += 2.0 * kPi;
+		return (float)(ang * 180.0 / kPi);
+	}
+
+	int StateForCategory(int cat, TESObjectREFR *obj, float dz)
+	{
+		float a = RelAngle(obj);
+		switch (cat)
+		{
+		case ActivationForms::kLever:
+			if (dz > 80.0f) return 27;				// LeverUp
+			if (dz < -40.0f) return 28;				// LeverDown
+			if (a >= -45.0f && a <= 45.0f) return 25;	// LeverFront
+			if (a >= 135.0f || a <= -135.0f) return 26;	// LeverBack
+			return (a > 0.0f) ? 23 : 24;			// LeverLeft / LeverRight
+		case ActivationForms::kButton:		return 4;
+		case ActivationForms::kChain:		return (dz < 0.0f) ? 6 : 5;
+		case ActivationForms::kBar:			return (dz < 0.0f) ? 8 : 7;
+		case ActivationForms::kPillar:		return 9;
+		case ActivationForms::kWheelSmall:	return 21;
+		case ActivationForms::kWheelMedium:	return 20;
+		case ActivationForms::kWheelLarge:
+			if (a >= -45.0f && a <= 45.0f) return 17;
+			return (a > 0.0f) ? 18 : 19;
+		case ActivationForms::kShrine:		return 12;
+		case ActivationForms::kLowItem:
+		case ActivationForms::kContainer:	return ByHeight(dz);
+		}
+		return 0;
+	}
 }
 
 namespace Activation
 {
+	void Init()
+	{
+		g_category.clear();
+		TESDataHandler *dh = TESDataHandler::GetSingleton();
+		if (!dh) return;
+		for (int i = 0; i < ActivationForms::kCount; i++)
+		{
+			const ActivationForms::Entry &e = ActivationForms::kEntries[i];
+			const TESFile *f = dh->LookupModByName(e.plugin);
+			if (!f) continue;
+			g_category[((UInt32)f->modIndex << 24) | e.id] = e.category;
+		}
+		_MESSAGE("ESD: [ativacao] %u objetos classificados pelas listas do Immersive Interactions", (unsigned)g_category.size());
+	}
+
 	int Choose(VMState *state, TESObjectREFR *obj, int perkType)
 	{
 		if (!state || !obj || !obj->baseForm || !g_thePlayer) return 0;
@@ -104,6 +162,10 @@ namespace Activation
 		int type = (int)base->formType;
 		int result = 0;
 
+		std::map<UInt32, int>::iterator cat = g_category.find(base->formID);
+		if (cat != g_category.end())
+			result = StateForCategory(cat->second, obj, dz);
+		else
 		switch (type)
 		{
 		case 29:	// porta
@@ -126,7 +188,7 @@ namespace Activation
 			if (dist < 200.0f) result = ByHeight(dz);
 			break;
 		}
-		_MESSAGE("ESD: [ativacao] regra: tipo=%d nome='%s' dist=%.0f dz=%.0f -> estado %d", type, name.c_str(), dist, dz, result);
+		_MESSAGE("ESD: [ativacao] regra: tipo=%d nome='%s' dist=%.0f dz=%.0f%s -> estado %d", type, name.c_str(), dist, dz, (cat != g_category.end()) ? " (lista)" : "", result);
 		return result;
 	}
 }

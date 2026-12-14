@@ -17,6 +17,7 @@
 #include "Expression.h"
 #include "Hotkeys.h"
 #include "Animations.h"
+#include "Activation.h"
 #include "Events.h"
 #include "Effects.h"
 #include "Perf.h"
@@ -281,6 +282,7 @@ namespace
 			Food::FindLists();
 			_MESSAGE("ESD: [arranque] listas de alimentos feitas");
 			Animations::Init();
+			Activation::Init();
 			_MESSAGE("ESD: [arranque] animacoes lidas");
 			Widget::Register();
 			Overlay::Register();

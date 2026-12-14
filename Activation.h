@@ -10,5 +10,6 @@ class TESObjectREFR;
 
 namespace Activation
 {
+	void Init();															// le as listas de objetos por categoria (apos o carregamento dos dados)
 	int Choose(VMState *state, TESObjectREFR *obj, int perkType);		// 0 = sem animacao
 }
