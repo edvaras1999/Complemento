@@ -1,16 +1,11 @@
 ESD-LE - ficheiros alterados (zip unico)
 ========================================
-Copia os 4 ficheiros para a raiz do repositorio (substituem) e corre o workflow.
+Copia Activation.cpp para a raiz do repositorio (substitui) e corre o workflow.
 
-CLASSIFICACAO DOS OBJETOS PELAS LISTAS DO IMMERSIVE INTERACTIONS (LE)
-  O ImmersiveInteractions.esp tem listas de objetos do jogo por categoria. A DLL usa essas listas (116 objetos) para saber
-  o tipo de cada objeto pelo codigo, antes das regras por nome:
-    alavancas (7), botoes (3), correntes (9), barras (2), pilares (8), rodas de puzzle pequenas/medias/grandes (6+6+6),
-    santuarios e pedras (26), barris e coisas no chao (31), contentores especiais (12).
-  Alavancas e rodas grandes escolhem a variante pela posicao do jogador em relacao ao objeto (frente, tras, esquerda, direita).
-  O log marca "(lista)" nas ativacoes classificadas por esta tabela. Mod nao precisa de estar instalado: so se usa a tabela.
-
-IMPORTANTE - AINDA FALTA SABER PORQUE O OAR TOCA SEMPRE A MESMA ANIMACAO
-  A DLL poe a variavel iESDActivateAnimsState e envia o evento (o log confirma). Quem escolhe a animacao pelo numero e o OAR.
-  Envia-me o ficheiro de registo do OAR (em Documents\My Games\Skyrim\SKSE\, normalmente "OpenAnimationReplacer.log")
-  para ver se ele le as condicoes dos teus ficheiros.
+O QUE MUDOU
+  1) Classificacao pelo "perkType" que o jogo passa a DLL (as perks do mod identificam o tipo de objeto):
+       0x858 alavanca, 0x85C botao, 0x851 corrente, 0x852 barra, 0x84F pilar, 0x855 roda de puzzle,
+       0x85A rezar, 0x857 jaula, 0x84E porta de barra.
+     Antes so as listas e o tipo contavam, e os nomes vinham sempre vazios (o log mostrava nome='').
+  2) Portas: quando a porta abre para longe de ti, usa o estado 32 (empurrar, a animacao base do mod, que nao tem
+     ficheiro no OAR); portas sem estado (de carga) tambem passam a tocar. Antes davam "sem animacao".

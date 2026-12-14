@@ -65,12 +65,11 @@ namespace
 	int DoorState(VMState *state, TESObjectREFR *obj)
 	{
 		if (Locked(state, obj)) return 0;							// trancada: a ativacao normal trata da fechadura
-		int open = OpenState(state, obj);
-		if (open == 0) return 0;
-		bool closed = (open == 3 || open == 4);
+		int open = OpenState(state, obj);							// 1 aberto, 2 a abrir, 3 fechado, 4 a fechar, 0 sem estado (porta de carga)
+		bool closed = (open == 0 || open == 3 || open == 4);
 		bool front = FrontSide(obj) > 0.0f;
-		if (closed) return front ? 34 : 0;							// abre para ti: puxar (abrir a empurrar e a ativacao normal)
-		return front ? 33 : 35;										// fechar: puxar do lado da frente, empurrar do outro
+		if (closed) return front ? 34 : 32;							// abrir: puxar (34) ou empurrar (32, animacao base)
+		return front ? 33 : 35;										// fechar: puxar (33) ou empurrar (35)
 	}
 
 	int ActivatorState(VMState *state, TESObjectREFR *obj, const std::string &name, float dz)
@@ -132,6 +131,24 @@ namespace
 		}
 		return 0;
 	}
+
+	// perkType passado pelas perks do mod (constantes dos PRKF): identifica o tipo de objeto
+	int StateForPerk(int perk, VMState *state, TESObjectREFR *obj, float dz)
+	{
+		switch (perk)
+		{
+		case 0x858: return StateForCategory(ActivationForms::kLever, obj, dz);			// PerkLever
+		case 0x85C: return 4;															// PerkButton
+		case 0x851: return StateForCategory(ActivationForms::kChain, obj, dz);			// PullChain
+		case 0x852: return StateForCategory(ActivationForms::kBar, obj, dz);			// PullBar
+		case 0x84F: return 9;															// PerkPazzlePillar
+		case 0x855: return 20;															// PerkPuzzleWheel (as listas escolhem o tamanho)
+		case 0x85A: return 12;															// PerkPray
+		case 0x857: return (OpenState(state, obj) == 1) ? 14 : 13;						// PerkCage
+		case 0x84E: return (OpenState(state, obj) == 1) ? 11 : 10;						// PerkDoorBolt (porta de barra)
+		}
+		return 0;
+	}
 }
 
 namespace Activation
@@ -165,6 +182,8 @@ namespace Activation
 		std::map<UInt32, int>::iterator cat = g_category.find(base->formID);
 		if (cat != g_category.end())
 			result = StateForCategory(cat->second, obj, dz);
+		else if ((result = StateForPerk((int)perkType, state, obj, dz)) != 0)
+			;
 		else
 		switch (type)
 		{
