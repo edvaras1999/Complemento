@@ -13,6 +13,7 @@
 #include "Settings.h"
 #include "ActivationForms.h"
 #include <Skyrim/FileIO/TESFile.h>
+#include <Skyrim/Forms/TESGlobal.h>
 #include <Skyrim/FileIO/TESDataHandler.h>
 #include <map>
 
@@ -209,5 +210,26 @@ namespace Activation
 		}
 		_MESSAGE("ESD: [ativacao] regra: tipo=%d nome='%s' dist=%.0f dz=%.0f%s -> estado %d", type, name.c_str(), dist, dz, (cat != g_category.end()) ? " (lista)" : "", result);
 		return result;
+	}
+
+	// Poe o estado na variavel global ESD_ActivationState (as condicoes DAR "ValueEqualTo" escolhem a animacao por ela).
+	void SetStateGlobal(int state)
+	{
+		static UInt32 s_id = 0;
+		static bool s_warned = false;
+		if (!s_id)
+		{
+			TESDataHandler *dh = TESDataHandler::GetSingleton();
+			const TESFile *f = dh ? dh->LookupModByName("ESD_ActivationState.esp") : NULL;
+			if (!f) { if (!s_warned) { s_warned = true; _MESSAGE("ESD: [ativacao] ESD_ActivationState.esp nao esta carregado: o DAR nao consegue escolher a animacao"); } return; }
+			s_id = ((UInt32)f->modIndex << 24) | 0x800;
+		}
+		TESForm *form = LookupFormByID(s_id);
+		if (!form || form->formType != FormType::Global)
+		{
+			if (!s_warned) { s_warned = true; _MESSAGE("ESD: [ativacao] nao encontrei a variavel global %08X", s_id); }
+			return;
+		}
+		static_cast<TESGlobal *>(form)->value = (float)state;
 	}
 }

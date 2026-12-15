@@ -15,6 +15,7 @@
 #include <Skyrim/Forms/PlayerCharacter.h>
 #include <Skyrim/Forms/TESForm.h>
 #include <cmath>
+#include <cstdlib>
 #include <windows.h>
 #include <SKSE/PapyrusInvoke.h>
 #include <Skyrim/SkyrimVM.h>
@@ -181,8 +182,11 @@ namespace
 		virtual void Run() override
 		{
 			if (!g_thePlayer) return;
-			_MESSAGE("ESD: [ativacao] a por iESDActivateAnimsState=%d", m_state);
-			bool a = Animations::SetVarInt("iESDActivateAnimsState", m_state);
+			int s = m_state;
+			if (s == 1 && (rand() & 1)) s = 300;					// agachar tipo 2 (50%)
+			Activation::SetStateGlobal(s);
+			_MESSAGE("ESD: [ativacao] a por iESDActivateAnimsState=%d", s);
+			bool a = Animations::SetVarInt("iESDActivateAnimsState", s);
 			bool b = Animations::SetVarFloat("fESDPlayBackSpeed", m_speed);
 			bool door = (m_state == 10 || m_state == 11 || (m_state >= 32 && m_state <= 35));
 			const char *ev = door ? "ESDInteractionsDoorStart" : "ESDInteractionsStart";
