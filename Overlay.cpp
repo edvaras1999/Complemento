@@ -84,7 +84,10 @@ namespace
 			if (LoadMovie(kSwfPath, GFxMovieView::SM_ShowAll, 0.0f))
 			{
 				menuDepth = 4;
-				flags = kType_DoNotDeleteOnClose | kType_Unk0100 | kType_DoNotPreventGameSave;
+				int mode = (int)ESDSettings::GetFloat("iMenuMode", 0.0f);
+				if (mode == 1) flags = kType_DoNotDeleteOnClose;
+				else if (mode == 2) flags = kType_DoNotDeleteOnClose | kType_DoNotPreventGameSave;
+				else flags = kType_DoNotDeleteOnClose | kType_Unk0100 | kType_DoNotPreventGameSave;
 				_MESSAGE("ESD: menu de mensagens carregado (Interface\\%s.swf)", kSwfPath);
 			}
 			else

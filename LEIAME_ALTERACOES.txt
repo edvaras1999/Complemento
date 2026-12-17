@@ -1,13 +1,8 @@
-Substitui estes 5 ficheiros no repositorio e compila (substitui os zips anteriores).
+Substitui estes 7 ficheiros no repositorio e compila (substitui o v3).
 
-1) HDT parava ao carregar: os menus (widgets e mensagens ao centro) so abrem 15 segundos depois de o save carregar.
-   O iSafeMode continua a existir (0 = normal) para isolar problemas.
-
-2) Animacoes ignoradas / trocadas: o nome dos objetos vem vazio neste setup, entao as regras por nome falhavam.
-   Agora as perks do mod original identificam o tipo sem precisar do nome:
-   - 0x85E vitrine (15/16), 0x878 armario (31), 0x879 mesa de cabeceira (29), 0x87B guarda-roupa (30)
-   - 0x877 barril, 0x87A diversos, 0x87C saco, 0x87D arca, 0x864/0x865 insetos, 0x85F flora -> altura (percentagem do MCM)
-   O log de cada ativacao agora mostra perk=... alt=...% e se a regra veio da perk ou da lista.
-
-3) Altura: no MCM do Activation Animations (Activate Settings) baixa "Standing Anim" para 40 e "Hunching Anim" para 15
-   (por omissao 60 e 20). Itens ao nivel da cintura/mesa (alt ~50-57%) passam a tocar Standing em vez de agachar.
+1) Ativacao no momento certo: a animacao tem uma anotacao ESDActivate (por ex. 0.667 s no apanhar, 0.5 s na porta e na alavanca).
+   Antes o objeto era ativado logo no inicio da animacao, por isso o pilar/porta so rodava com 2-3 cliques.
+   Agora a DLL espera esse momento (ajustado pela velocidade) e ignora cliques repetidos enquanto a animacao toca.
+2) iMenuMode (Settings.json): 0 = como antes; 1 = menus so com DoNotDeleteOnClose; 2 = DoNotDeleteOnClose + DoNotPreventGameSave.
+   Serve para testar se as flags dos menus (widget e mensagens) param o HDT.
+3) bActivationNoSneak (Settings.json): 1 = sem animacao de ativacao enquanto o jogador esta agachado.

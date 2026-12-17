@@ -14,5 +14,7 @@ namespace Activation
 	void SetStateGlobal(int state);										// variavel global lida pelas condicoes DAR
 	int Choose(VMState *state, TESObjectREFR *obj, int perkType);		// 0 = sem animacao
 	float StateSpeed(int state);
+	float ActivateTime(int state);
+	bool IsPlayerSneaking(VMState *state);
 	void FaceObject(VMState *state, TESObjectREFR *obj);
 }

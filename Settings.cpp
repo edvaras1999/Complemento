@@ -134,6 +134,8 @@ namespace
 		Add("port", "fWidgetToggleSeconds", 0.6f);	// segundos a manter a tecla premida
 		Add("port", "iEffectsInDLL", 2);				// efeitos dos buffs na DLL: 0 = nunca, 1 = sempre, 2 = so se o .esp nao tiver os scripts de efeito
 		Add("port", "bPortHotkeys", 1);				// 0 desliga as teclas (refeicoes, esconder widgets): serve para isolar problemas de desempenho
+		Add("port", "iMenuMode", 0);					// teste dos menus: 0 normal, 1 so DoNotDeleteOnClose, 2 DoNotDeleteOnClose + DoNotPreventGameSave
+		Add("port", "bActivationNoSneak", 0);		// 1 = sem animacao de ativacao enquanto o jogador esta agachado (furtivo)
 		Add("port", "iSafeMode", 0);					// isolar problemas ao carregar o save: 1 sem menus, 2 sem eventos, 4 sem fio de fundo, 8 sem refrescar debuffs, 16 sem animacoes de ativacao (somar)
 		Add("port", "bPortOverlay", 1);				// 0 desliga as mensagens no centro do ecra (usa a notificacao do canto)
 		Add("port", "bPortAnimations", 1);			// 0 desliga as animacoes do Action Animations

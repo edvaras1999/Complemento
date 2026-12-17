@@ -225,7 +225,11 @@ namespace
 			if (LoadMovie(kCfg[id].swf, GFxMovieView::SM_ShowAll, 0.0f))
 			{
 				menuDepth = (UInt8)(2 + id);
-				flags = kType_DoNotDeleteOnClose | kType_Unk0100 | kType_DoNotPreventGameSave;
+				int mode = (int)ESDSettings::GetFloat("iMenuMode", 0.0f);		// teste: 0 = como antes; 1 = so DoNotDeleteOnClose; 2 = DoNotDeleteOnClose + DoNotPreventGameSave
+				if (mode == 1) flags = kType_DoNotDeleteOnClose;
+				else if (mode == 2) flags = kType_DoNotDeleteOnClose | kType_DoNotPreventGameSave;
+				else flags = kType_DoNotDeleteOnClose | kType_Unk0100 | kType_DoNotPreventGameSave;
+				_MESSAGE("ESD: widget %d carregado (iMenuMode=%d)", id, mode);
 				_MESSAGE("ESD: widget %d carregado (Interface\\%s.swf)", id, kCfg[id].swf);
 			}
 			else

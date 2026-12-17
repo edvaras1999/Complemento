@@ -146,6 +146,10 @@ namespace
 
 	UInt32 g_pickTarget = 0;
 	DWORD  g_pickTime = 0;
+	UInt32 g_pendTarget = 0;		// objeto cuja animacao esta a tocar
+	DWORD  g_pendStart = 0, g_pendDelayMs = 0;
+	UInt32 g_schedTarget = 0;		// objeto com a ativacao ja agendada
+	DWORD  g_schedTime = 0;
 
 	TESObjectREFR *AsRef(UInt32 id)
 	{
@@ -205,6 +209,16 @@ namespace
 		if (task) task->AddTask(t); else delete t;
 	}
 
+	struct DelayedPick { UInt32 target, activator; DWORD ms; };
+	DWORD WINAPI DelayedPickThread(LPVOID p)
+	{
+		DelayedPick *d = (DelayedPick *)p;
+		Sleep(d->ms);
+		QueueTask(new PickUpTask(d->target, d->activator));
+		delete d;
+		return 0;
+	}
+
 	// bool RegisterForInteractionAnimation(ObjectReference obj, int perkType)
 	// Teste: com iActivationForceState > 0 poe a variavel iESDActivateAnimsState e envia o evento de inicio (na thread principal).
 	// Caso contrario devolve false e o script faz a ativacao normal por PickUpObj.
@@ -223,6 +237,11 @@ namespace
 		int forced = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
 		bool canPlay = Animations::CanPlayNow();
 		bool autoOn = ESDSettings::GetFloat("bActivationAuto", 1.0f) != 0.0f;
+		if (canPlay && g_skyrimVM && ESDSettings::GetFloat("bActivationNoSneak", 0.0f) != 0.0f)
+		{
+			VMState *sst = g_skyrimVM->GetState();
+			if (sst && Activation::IsPlayerSneaking(sst)) { canPlay = false; _MESSAGE("ESD: [ativacao] jogador agachado: sem animacao (bActivationNoSneak=1)"); }
+		}
 		int chosen = 0;
 		if (canPlay)
 		{
@@ -235,6 +254,17 @@ namespace
 		}
 		_MESSAGE("ESD: [ativacao] decisao: forcado=%d auto=%d podeTocar=%d -> estado %d", forced, autoOn ? 1 : 0, canPlay ? 1 : 0, chosen);
 		if (chosen <= 0) return false;
+		DWORD nowReg = GetTickCount();
+		if (g_pendTarget == obj->formID && nowReg - g_pendStart < g_pendDelayMs + 1500)
+		{
+			_MESSAGE("ESD: [ativacao] animacao ja em curso neste objeto: clique repetido ignorado");
+			return true;
+		}
+		float sp = ESDSettings::GetFloat("fActivationSpeed", 1.0f) * Activation::StateSpeed(chosen);
+		if (sp < 0.1f) sp = 1.0f;
+		g_pendTarget = obj->formID;
+		g_pendStart = nowReg;
+		g_pendDelayMs = (DWORD)(Activation::ActivateTime(chosen) / sp * 1000.0f) + 250;
 		QueueTask(new PlayStateTask(chosen, ESDSettings::GetFloat("fActivationSpeed", 1.0f), obj->formID));
 		return true;
 	}
@@ -244,6 +274,22 @@ namespace
 	{
 		if (!target || !activator) return;
 		DWORD now = GetTickCount();
+		if (target->formID == g_pendTarget && now - g_pendStart < g_pendDelayMs + 1500)
+		{
+			// ha uma animacao a tocar neste objeto: ativa no momento do evento ESDActivate (nao no inicio)
+			if (g_schedTarget == target->formID && now - g_schedTime < 3000) return;		// ja agendada
+			DWORD elapsed = now - g_pendStart;
+			if (elapsed < g_pendDelayMs)
+			{
+				DelayedPick *d = new DelayedPick;
+				d->target = target->formID; d->activator = activator->formID; d->ms = g_pendDelayMs - elapsed;
+				g_schedTarget = target->formID; g_schedTime = now;
+				_MESSAGE("ESD: [ativacao] a ativar %08X daqui a %u ms (momento da animacao)", d->target, (unsigned)d->ms);
+				HANDLE h = CreateThread(NULL, 0, &DelayedPickThread, d, 0, NULL);
+				if (h) CloseHandle(h); else { QueueTask(new PickUpTask(d->target, d->activator)); delete d; }
+				return;
+			}
+		}
 		if (target->formID == g_pickTarget && now - g_pickTime < 1000) return;		// trava de seguranca contra ciclos
 		g_pickTarget = target->formID;
 		g_pickTime = now;
