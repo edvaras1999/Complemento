@@ -176,9 +176,9 @@ namespace
 
 	class PlayStateTask : public TaskDelegate
 	{
-		int m_state; float m_speed;
+		int m_state; float m_speed; UInt32 m_target;
 	public:
-		PlayStateTask(int s, float sp) : m_state(s), m_speed(sp) {}
+		PlayStateTask(int s, float sp, UInt32 t) : m_state(s), m_speed(sp), m_target(t) {}
 		virtual void Run() override
 		{
 			if (!g_thePlayer) return;
@@ -187,7 +187,9 @@ namespace
 			Activation::SetStateGlobal(s);
 			_MESSAGE("ESD: [ativacao] a por iESDActivateAnimsState=%d", s);
 			bool a = Animations::SetVarInt("iESDActivateAnimsState", s);
-			bool b = Animations::SetVarFloat("fESDPlayBackSpeed", m_speed);
+			float speed = m_speed * Activation::StateSpeed(m_state);
+			bool b = Animations::SetVarFloat("fESDPlayBackSpeed", speed);
+			if (g_skyrimVM) Activation::FaceObject(g_skyrimVM->GetState(), AsRef(m_target));
 			bool door = (m_state == 10 || m_state == 11 || (m_state >= 32 && m_state <= 35));
 			const char *ev = door ? "ESDInteractionsDoorStart" : "ESDInteractionsStart";
 			bool ok = Animations::SendEvent(ev);
@@ -233,7 +235,7 @@ namespace
 		}
 		_MESSAGE("ESD: [ativacao] decisao: forcado=%d auto=%d podeTocar=%d -> estado %d", forced, autoOn ? 1 : 0, canPlay ? 1 : 0, chosen);
 		if (chosen <= 0) return false;
-		QueueTask(new PlayStateTask(chosen, ESDSettings::GetFloat("fActivationSpeed", 1.0f)));
+		QueueTask(new PlayStateTask(chosen, ESDSettings::GetFloat("fActivationSpeed", 1.0f), obj->formID));
 		return true;
 	}
 

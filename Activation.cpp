@@ -47,12 +47,37 @@ namespace
 		return (*fn)(state, 0, obj);
 	}
 
-	// Altura do objeto em relacao aos pes do jogador: baixo -> agachar, medio -> de pe, alto -> pontas dos pes
+	// Variavel global do ActivationAnimations.esp (as do MCM do mod original). local = FormID sem o indice do plugin.
+	float AAGlobal(UInt32 local, float fallback)
+	{
+		static UInt32 s_mod = 0xFFFFFFFF;
+		static bool s_tried = false;
+		if (!s_tried)
+		{
+			s_tried = true;
+			TESDataHandler *dh = TESDataHandler::GetSingleton();
+			const TESFile *f = dh ? dh->LookupModByName("ActivationAnimations.esp") : NULL;
+			if (f) s_mod = (UInt32)f->modIndex;
+			else _MESSAGE("ESD: [ativacao] ActivationAnimations.esp nao esta carregado: valores do MCM por omissao");
+		}
+		if (s_mod == 0xFFFFFFFF) return fallback;
+		TESForm *form = LookupFormByID((s_mod << 24) | local);
+		if (!form || form->formType != FormType::Global) return fallback;
+		return static_cast<TESGlobal *>(form)->value;
+	}
+
+	// Regras do mod original (percentagem da altura da cabeca virtual, MCM): >120 Jumping, >90 Tiptoe, >60 Standing,
+	// >20 Hunching (estado 300), abaixo disso Crouching (estado 1).
 	int ByHeight(float dz)
 	{
-		if (dz > 100.0f) return 36;		// Tiptoe
-		if (dz < 30.0f) return 1;		// Croucnhing
-		return 3;						// Standing
+		float head = AAGlobal(0x8BB, 121.5f);		// _ESDHeadPosZ
+		if (head < 1.0f) head = 121.5f;
+		float pct = dz / head * 100.0f;
+		if (pct > AAGlobal(0x8BC, 120.0f)) return 2;		// Jumping
+		if (pct > AAGlobal(0x8BD, 90.0f))  return 36;		// Tiptoe
+		if (pct > AAGlobal(0x8BE, 60.0f))  return 3;		// Standing
+		if (pct > AAGlobal(0x8BF, 20.0f))  return 300;	// Hunching
+		return 1;												// Crouching
 	}
 
 	// Lado em que o jogador esta em relacao a frente do objeto (positivo = do lado da frente)
@@ -203,13 +228,42 @@ namespace Activation
 		case 43: case 62:	// cadaver (NPC)
 			result = 1;
 			break;
-		case 23: case 26: case 27: case 30: case 32: case 41: case 42: case 45: case 46: case 52:
-			// itens no mundo: pergaminho, armadura, livro, ingrediente, diverso, arma, municao, chave, pocao, pedra de alma
+		case 23: case 26: case 27: case 30: case 32: case 38: case 39: case 41: case 42: case 45: case 46: case 52:
+			// itens no mundo: pergaminho, armadura, livro, ingrediente, diverso, arvore/flora (colheita), arma, municao, chave, pocao, pedra de alma
 			if (dist < 200.0f) result = ByHeight(dz);
 			break;
 		}
 		_MESSAGE("ESD: [ativacao] regra: tipo=%d nome='%s' dist=%.0f dz=%.0f%s -> estado %d", type, name.c_str(), dist, dz, (cat != g_category.end()) ? " (lista)" : "", result);
 		return result;
+	}
+
+	// Velocidade de reproducao do MCM: por animacao (_ESDPerkPlayBackSpeed*) e, nos itens/colheitas, o multiplicador _ESDPlaybackSpeedMult.
+	float StateSpeed(int state)
+	{
+		static const UInt32 kId[37] = {
+			0, 0x887, 0x888, 0x889, 0x88A, 0x88B, 0x88C, 0x88D, 0x88E, 0x88F, 0x890, 0x891, 0x892, 0x893, 0x894, 0x895, 0x896, 0x897,
+			0x898, 0x899, 0x89A, 0x89B, 0x89C, 0x89D, 0x89E, 0x89F, 0x8A0, 0x8A1, 0x8A2, 0x8A3, 0x8A4, 0x8A5, 0x8A6, 0x8A7, 0x8A9, 0x8AA, 0x8C3 };
+		UInt32 id = 0;
+		if (state == 300) id = 0x886;
+		else if (state >= 1 && state <= 36) id = kId[state];
+		float v = id ? AAGlobal(id, 1.0f) : 1.0f;
+		if (v <= 0.0f) v = 1.0f;
+		bool loot = (state == 1 || state == 2 || state == 3 || state == 36 || state == 300);
+		if (loot) { float m = AAGlobal(0x8E4, 1.0f); if (m > 0.0f) v *= m; }
+		return v;
+	}
+
+	// "Forced rotate face forward" do MCM: roda o jogador para o objeto (ObjectReference.SetAngle).
+	typedef _NativeFunction<TESObjectREFR, void, float, float, float>	SetAngleNative;
+	void FaceObject(VMState *state, TESObjectREFR *obj)
+	{
+		if (!state || !obj || !g_thePlayer) return;
+		if (AAGlobal(0x8E1, 0.0f) == 0.0f) return;					// _ESDFixAngle
+		SetAngleNative *fn = (SetAngleNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAngle");
+		if (!fn || !fn->Validate(state)) return;
+		const double kPi = 3.14159265358979323846;
+		double yaw = atan2((double)(obj->pos.x - g_thePlayer->pos.x), (double)(obj->pos.y - g_thePlayer->pos.y)) * 180.0 / kPi;
+		(*fn)(state, 0, (TESObjectREFR *)g_thePlayer, (float)(g_thePlayer->rot.x * 180.0 / kPi), (float)(g_thePlayer->rot.y * 180.0 / kPi), (float)yaw);
 	}
 
 	// Poe o estado na variavel global ESD_ActivationState (as condicoes DAR "ValueEqualTo" escolhem a animacao por ela).

@@ -1,0 +1,11 @@
+Substitui estes 3 ficheiros no repositorio (Activation.cpp, Activation.h, Papyrus.cpp) e compila no GitHub Actions.
+
+O que muda (regras do mod original):
+- Altura (apanhar/colher): em vez de limites fixos em unidades, usa a percentagem da altura da cabeca (_ESDHeadPosZ) e os limites do MCM:
+  >120% Jumping(2), >90% Tiptoe(36), >60% Standing(3), >20% Hunching(300), abaixo Crouching(1).
+- Flora e arvores (tipo 38/39: bolsas de moedas, plantas, coelhos pendurados) passam a ter animacao de colheita.
+- Velocidade por animacao (_ESDPerkPlayBackSpeed*) e multiplicador _ESDPlaybackSpeedMult nos itens/colheitas.
+- "Forced rotate face forward" (_ESDFixAngle): vira o jogador para o objeto (ObjectReference.SetAngle).
+- Os valores vem do ActivationAnimations.esp (MCM), por isso mudam em jogo.
+
+Nao incluido: "Forced 3rd person view" (precisa de Game.ForceThirdPerson, ainda sem API confirmada neste projeto).

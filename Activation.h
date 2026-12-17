@@ -13,4 +13,6 @@ namespace Activation
 	void Init();															// le as listas de objetos por categoria (apos o carregamento dos dados)
 	void SetStateGlobal(int state);										// variavel global lida pelas condicoes DAR
 	int Choose(VMState *state, TESObjectREFR *obj, int perkType);		// 0 = sem animacao
+	float StateSpeed(int state);
+	void FaceObject(VMState *state, TESObjectREFR *obj);
 }
