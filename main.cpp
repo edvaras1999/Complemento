@@ -41,12 +41,26 @@ namespace
 	// 1 = sem menus (widgets e mensagens); 2 = sem eventos (equipar, contentores, mods, acoes, sono); 4 = sem o fio de fundo; 8 = sem refrescar os debuffs; 16 = sem ler as animacoes de ativacao
 	bool Safe(int bit) { return (((int)ESDSettings::GetFloat("iSafeMode", 0.0f)) & bit) != 0; }
 
+	// Os menus (widgets e mensagens) abrem so alguns segundos depois de o save carregar: abri-los no proprio carregamento parava o HDT.
+	volatile LONG g_openPending = 0;
+	DWORD g_openAt = 0;
+
 	volatile LONG g_updQueued = 0, g_sampQueued = 0;		// evita acumular tarefas quando o jogo esta em pausa ou a carregar
 
 	class UpdateTask : public TaskDelegate
 	{
 	public:
-		virtual void Run() override { InterlockedExchange(&g_updQueued, 0); Perf::Scope p(Perf::kNeeds); Needs::Update(); Widget::Watchdog(); }
+		virtual void Run()
+		{
+			InterlockedExchange(&g_updQueued, 0);
+			Perf::Scope p(Perf::kNeeds);
+			Needs::Update();
+			if (g_openPending)
+			{
+				if ((int)(GetTickCount() - g_openAt) >= 0) { g_openPending = 0; _MESSAGE("ESD: a abrir os menus (apos o carregamento)"); Widget::Open(); Overlay::Open(); }
+			}
+			else Widget::Watchdog();
+		}
 		virtual void Dispose() override {}
 	};
 
@@ -319,7 +333,7 @@ namespace
 			Needs::ResyncClock();				// nao aplicar o tempo passado antes do carregamento
 			Needs::SetReady(true);
 			if (!Safe(8)) Debuff::QueueRefresh(Needs::kAll);
-			if (!Safe(1)) { Widget::Open(); Overlay::Open(); }
+			if (!Safe(1)) { g_openAt = GetTickCount() + 15000; g_openPending = 1; }
 			break;
 		}
 	}

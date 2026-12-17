@@ -172,6 +172,24 @@ namespace
 		case 0x85A: return 12;															// PerkPray
 		case 0x857: return (OpenState(state, obj) == 1) ? 14 : 13;						// PerkCage
 		case 0x84E: return (OpenState(state, obj) == 1) ? 11 : 10;						// PerkDoorBolt (porta de barra)
+		// colheita / carga de contentores / insetos: altura pelas percentagens do MCM
+		case 0x877: case 0x87A: case 0x87C: case 0x87D:									// barril, diversos, saco, arca
+		case 0x864: case 0x865:															// insetos terrestres / aquaticos
+		case 0x85F:																				// flora (nirnroot)
+			return ByHeight(dz);
+		}
+		return 0;
+	}
+
+	// Perks que identificam o tipo de movel sem precisar do nome (que pode vir vazio): tem prioridade sobre as listas.
+	int StateForContainerPerk(int perk, VMState *state, TESObjectREFR *obj)
+	{
+		switch (perk)
+		{
+		case 0x85E: return (OpenState(state, obj) == 1) ? 16 : 15;		// _DisplayCase: vitrine fechar / abrir
+		case 0x878: return 31;												// _CupboardList
+		case 0x879: return 29;												// _EndtableList
+		case 0x87B: return 30;												// _WardrobeList
 		}
 		return 0;
 	}
@@ -205,8 +223,11 @@ namespace Activation
 		int type = (int)base->formType;
 		int result = 0;
 
+		int early = StateForContainerPerk((int)perkType, state, obj);
 		std::map<UInt32, int>::iterator cat = g_category.find(base->formID);
-		if (cat != g_category.end())
+		if (early != 0)
+			result = early;
+		else if (cat != g_category.end())
 			result = StateForCategory(cat->second, obj, dz);
 		else if ((result = StateForPerk((int)perkType, state, obj, dz)) != 0)
 			;
@@ -233,7 +254,7 @@ namespace Activation
 			if (dist < 200.0f) result = ByHeight(dz);
 			break;
 		}
-		_MESSAGE("ESD: [ativacao] regra: tipo=%d nome='%s' dist=%.0f dz=%.0f%s -> estado %d", type, name.c_str(), dist, dz, (cat != g_category.end()) ? " (lista)" : "", result);
+		_MESSAGE("ESD: [ativacao] regra: tipo=%d perk=%d nome='%s' dist=%.0f dz=%.0f alt=%.0f%%%s -> estado %d", type, (int)perkType, name.c_str(), dist, dz, dz / AAGlobal(0x8BB, 121.5f) * 100.0f, (early != 0) ? " (perk)" : ((cat != g_category.end()) ? " (lista)" : ""), result);
 		return result;
 	}
 

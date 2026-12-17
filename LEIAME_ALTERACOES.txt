@@ -1,11 +1,13 @@
-Substitui estes 5 ficheiros no repositorio e compila (inclui as alteracoes anteriores de Activation.cpp/.h e Papyrus.cpp).
+Substitui estes 5 ficheiros no repositorio e compila (substitui os zips anteriores).
 
-NOVO - modo seguro para achar o que trava o HDT ao carregar o save:
-No Settings.json (Data\SKSE\Plugins\EatingSleepingDrinking\Settings.json) poe "iSafeMode" com a soma dos bits:
-   1  = sem menus (widgets e mensagens)
-   2  = sem eventos (equipar, contentores, mods, acoes, sono)
-   4  = sem o fio de fundo (tarefas a cada segundo)
-   8  = sem refrescar os debuffs ao carregar
-   16 = sem ler as animacoes de ativacao
-Testa carregando o save: 1, depois 2, depois 4, depois 8, depois 16. O primeiro valor com que o HDT volta e a causa.
-Se com 31 (todos) ainda trava, o problema esta no arranque da DLL (OnModLoaded).
+1) HDT parava ao carregar: os menus (widgets e mensagens ao centro) so abrem 15 segundos depois de o save carregar.
+   O iSafeMode continua a existir (0 = normal) para isolar problemas.
+
+2) Animacoes ignoradas / trocadas: o nome dos objetos vem vazio neste setup, entao as regras por nome falhavam.
+   Agora as perks do mod original identificam o tipo sem precisar do nome:
+   - 0x85E vitrine (15/16), 0x878 armario (31), 0x879 mesa de cabeceira (29), 0x87B guarda-roupa (30)
+   - 0x877 barril, 0x87A diversos, 0x87C saco, 0x87D arca, 0x864/0x865 insetos, 0x85F flora -> altura (percentagem do MCM)
+   O log de cada ativacao agora mostra perk=... alt=...% e se a regra veio da perk ou da lista.
+
+3) Altura: no MCM do Activation Animations (Activate Settings) baixa "Standing Anim" para 40 e "Hunching Anim" para 15
+   (por omissao 60 e 20). Itens ao nivel da cintura/mesa (alt ~50-57%) passam a tocar Standing em vez de agachar.
