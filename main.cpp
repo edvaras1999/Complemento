@@ -37,6 +37,10 @@ namespace
 	//-------------------------------------------------------
 	// tarefa periodica: corre na thread principal do jogo
 	//-------------------------------------------------------
+	// Modo seguro (Settings.json, iSafeMode): soma de bits para isolar problemas ao carregar o save.
+	// 1 = sem menus (widgets e mensagens); 2 = sem eventos (equipar, contentores, mods, acoes, sono); 4 = sem o fio de fundo; 8 = sem refrescar os debuffs; 16 = sem ler as animacoes de ativacao
+	bool Safe(int bit) { return (((int)ESDSettings::GetFloat("iSafeMode", 0.0f)) & bit) != 0; }
+
 	volatile LONG g_updQueued = 0, g_sampQueued = 0;		// evita acumular tarefas quando o jogo esta em pausa ou a carregar
 
 	class UpdateTask : public TaskDelegate
@@ -282,11 +286,11 @@ namespace
 			Food::FindLists();
 			_MESSAGE("ESD: [arranque] listas de alimentos feitas");
 			Animations::Init();
-			Activation::Init();
+			if (!Safe(16)) Activation::Init();
 			_MESSAGE("ESD: [arranque] animacoes lidas");
-			Widget::Register();
-			Overlay::Register();
+			if (!Safe(1)) { Widget::Register(); Overlay::Register(); }
 			_MESSAGE("ESD: [arranque] menus registados");
+			if (Safe(2)) { _MESSAGE("ESD: modo seguro: sem eventos"); break; }
 			if (!g_equipSinkAdded) { g_equipEventSource.AddEventSink(&g_equipSink); g_equipSinkAdded = true; }
 			AddSleepSinks();
 			if (!g_extraSinksAdded && g_messaging)
@@ -314,9 +318,8 @@ namespace
 			Activity::Reset();
 			Needs::ResyncClock();				// nao aplicar o tempo passado antes do carregamento
 			Needs::SetReady(true);
-			Debuff::QueueRefresh(Needs::kAll);
-			Widget::Open();
-			Overlay::Open();
+			if (!Safe(8)) Debuff::QueueRefresh(Needs::kAll);
+			if (!Safe(1)) { Widget::Open(); Overlay::Open(); }
 			break;
 		}
 	}
@@ -373,6 +376,7 @@ public:
 		Messages::Load();
 		if (ESDSettings::GetFloat("bPortHotkeys", 1.0f) != 0.0f)
 			Hotkeys::Start();
-		CreateThread(NULL, 0, &Worker, NULL, 0, NULL);
+		if (!Safe(4)) CreateThread(NULL, 0, &Worker, NULL, 0, NULL);
+		_MESSAGE("ESD: iSafeMode=%d", (int)ESDSettings::GetFloat("iSafeMode", 0.0f));
 	}
 } thePlugin;

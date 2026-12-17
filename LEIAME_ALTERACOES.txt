@@ -1,11 +1,11 @@
-Substitui estes 3 ficheiros no repositorio (Activation.cpp, Activation.h, Papyrus.cpp) e compila no GitHub Actions.
+Substitui estes 5 ficheiros no repositorio e compila (inclui as alteracoes anteriores de Activation.cpp/.h e Papyrus.cpp).
 
-O que muda (regras do mod original):
-- Altura (apanhar/colher): em vez de limites fixos em unidades, usa a percentagem da altura da cabeca (_ESDHeadPosZ) e os limites do MCM:
-  >120% Jumping(2), >90% Tiptoe(36), >60% Standing(3), >20% Hunching(300), abaixo Crouching(1).
-- Flora e arvores (tipo 38/39: bolsas de moedas, plantas, coelhos pendurados) passam a ter animacao de colheita.
-- Velocidade por animacao (_ESDPerkPlayBackSpeed*) e multiplicador _ESDPlaybackSpeedMult nos itens/colheitas.
-- "Forced rotate face forward" (_ESDFixAngle): vira o jogador para o objeto (ObjectReference.SetAngle).
-- Os valores vem do ActivationAnimations.esp (MCM), por isso mudam em jogo.
-
-Nao incluido: "Forced 3rd person view" (precisa de Game.ForceThirdPerson, ainda sem API confirmada neste projeto).
+NOVO - modo seguro para achar o que trava o HDT ao carregar o save:
+No Settings.json (Data\SKSE\Plugins\EatingSleepingDrinking\Settings.json) poe "iSafeMode" com a soma dos bits:
+   1  = sem menus (widgets e mensagens)
+   2  = sem eventos (equipar, contentores, mods, acoes, sono)
+   4  = sem o fio de fundo (tarefas a cada segundo)
+   8  = sem refrescar os debuffs ao carregar
+   16 = sem ler as animacoes de ativacao
+Testa carregando o save: 1, depois 2, depois 4, depois 8, depois 16. O primeiro valor com que o HDT volta e a causa.
+Se com 31 (todos) ainda trava, o problema esta no arranque da DLL (OnModLoaded).
