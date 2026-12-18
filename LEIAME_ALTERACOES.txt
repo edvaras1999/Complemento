@@ -1,8 +1,10 @@
-Substitui estes 7 ficheiros no repositorio e compila (substitui o v3).
+Substitui estes 8 ficheiros no repositorio e compila (substitui o v4).
 
-1) Ativacao no momento certo: a animacao tem uma anotacao ESDActivate (por ex. 0.667 s no apanhar, 0.5 s na porta e na alavanca).
-   Antes o objeto era ativado logo no inicio da animacao, por isso o pilar/porta so rodava com 2-3 cliques.
-   Agora a DLL espera esse momento (ajustado pela velocidade) e ignora cliques repetidos enquanto a animacao toca.
-2) iMenuMode (Settings.json): 0 = como antes; 1 = menus so com DoNotDeleteOnClose; 2 = DoNotDeleteOnClose + DoNotPreventGameSave.
-   Serve para testar se as flags dos menus (widget e mensagens) param o HDT.
-3) bActivationNoSneak (Settings.json): 1 = sem animacao de ativacao enquanto o jogador esta agachado.
+1) HUD: o widget (KNNWidgetMeter.swf, que e um widget de HUD no estilo SkyUI) e as mensagens ao centro passam a ser carregados
+   DENTRO do HUD Menu do jogo (createEmptyMovieClip + loadMovie), sem registar menus proprios. iWidgetHost=0 (por omissao).
+   iWidgetHost=1 volta ao menu proprio antigo.
+   No ESDPlugin.log aparece: "ESDWidgetHolder0: a carregar '<caminho>' no HUD" e "ESDWidgetHolder0 carregado no HUD (tentativa N)".
+   Tenta 3 caminhos do SWF; se nenhum carregar aparece "ERRO: ... nao carregou no HUD".
+2) ActivationMap.txt: regras editaveis (por objeto ou por categoria). Ver Catalogo_Ativacao.xlsx.
+3) Ativacao no momento do ESDActivate; ignora cliques repetidos durante a animacao (do v4).
+4) O log de ativacao mostra agora base=... e se a regra veio do mapa, da perk ou da lista.

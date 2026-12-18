@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include <SKSE.h>
 #include <SKSE/DebugLog.h>
 #include <SKSE/PapyrusInvoke.h>
@@ -193,6 +195,69 @@ namespace
 		}
 		return 0;
 	}
+
+	// ---- ActivationMap.txt: regras editaveis pelo jogador (sem recompilar) ----
+	// base Skyrim.esm|012EB7 = 36     (um objeto)     perk 0x877 = auto     (uma categoria do mod: ver o catalogo)
+	// valor: numero do estado | auto (altura pelo MCM) | none (so ativa, sem animacao)
+	std::map<UInt32, int>	g_ovBase;
+	std::map<int, int>		g_ovPerk;
+	const int kOvAuto = -1, kOvNone = 0;
+
+	std::string Trim(const std::string &in)
+	{
+		size_t a = in.find_first_not_of(" \t\r\n"), b = in.find_last_not_of(" \t\r\n");
+		return (a == std::string::npos) ? std::string() : in.substr(a, b - a + 1);
+	}
+
+	int ApplyOverride(int v, float dz) { return (v == kOvAuto) ? ByHeight(dz) : v; }
+
+	void LoadMap()
+	{
+		g_ovBase.clear(); g_ovPerk.clear();
+		FILE *f = fopen("Data\\SKSE\\Plugins\\EatingSleepingDrinking\\ActivationMap.txt", "r");
+		if (!f) { _MESSAGE("ESD: [ativacao] sem ActivationMap.txt (regras por omissao)"); return; }
+		TESDataHandler *dh = TESDataHandler::GetSingleton();
+		char buf[512]; int lineNo = 0, n = 0;
+		while (fgets(buf, sizeof(buf), f))
+		{
+			lineNo++;
+			std::string l = buf;
+			size_t h = l.find('#'); if (h != std::string::npos) l = l.substr(0, h);
+			l = Trim(l);
+			if (l.empty()) continue;
+			size_t eq = l.find('=');
+			if (eq == std::string::npos) { _MESSAGE("ESD: [ativacao] ActivationMap.txt linha %d ignorada (falta '=')", lineNo); continue; }
+			std::string lhs = Trim(l.substr(0, eq)), rhs = Trim(l.substr(eq + 1));
+			int val;
+			std::string rl = Lower(rhs.c_str());
+			if (rl == "auto") val = kOvAuto;
+			else if (rl == "none" || rl == "nenhuma") val = kOvNone;
+			else val = atoi(rhs.c_str());
+			size_t sp = lhs.find_first_of(" \t");
+			if (sp == std::string::npos) { _MESSAGE("ESD: [ativacao] ActivationMap.txt linha %d ignorada", lineNo); continue; }
+			std::string kind = Lower(lhs.substr(0, sp).c_str()), key = Trim(lhs.substr(sp + 1));
+			if (kind == "perk")
+			{
+				g_ovPerk[(int)strtol(key.c_str(), NULL, 0)] = val; n++;
+			}
+			else if (kind == "base")
+			{
+				size_t bar = key.find('|');
+				UInt32 id;
+				if (bar != std::string::npos)
+				{
+					const TESFile *pf = dh ? dh->LookupModByName(Trim(key.substr(0, bar)).c_str()) : NULL;
+					if (!pf) { _MESSAGE("ESD: [ativacao] ActivationMap.txt linha %d: plugin nao carregado", lineNo); continue; }
+					id = ((UInt32)pf->modIndex << 24) | ((UInt32)strtoul(key.substr(bar + 1).c_str(), NULL, 16) & 0x00FFFFFF);
+				}
+				else id = (UInt32)strtoul(key.c_str(), NULL, 16);
+				g_ovBase[id] = val; n++;
+			}
+			else _MESSAGE("ESD: [ativacao] ActivationMap.txt linha %d: tipo '%s' desconhecido", lineNo, kind.c_str());
+		}
+		fclose(f);
+		_MESSAGE("ESD: [ativacao] ActivationMap.txt: %d regras", n);
+	}
 }
 
 namespace Activation
@@ -210,6 +275,7 @@ namespace Activation
 			g_category[((UInt32)f->modIndex << 24) | e.id] = e.category;
 		}
 		_MESSAGE("ESD: [ativacao] %u objetos classificados pelas listas do Immersive Interactions", (unsigned)g_category.size());
+		LoadMap();
 	}
 
 	int Choose(VMState *state, TESObjectREFR *obj, int perkType)
@@ -223,9 +289,17 @@ namespace Activation
 		int type = (int)base->formType;
 		int result = 0;
 
+		int ovr = -2;
+		{
+			std::map<UInt32, int>::iterator ob = g_ovBase.find(base->formID);
+			if (ob != g_ovBase.end()) ovr = ob->second;
+			else { std::map<int, int>::iterator op = g_ovPerk.find((int)perkType); if (op != g_ovPerk.end()) ovr = op->second; }
+		}
 		int early = StateForContainerPerk((int)perkType, state, obj);
 		std::map<UInt32, int>::iterator cat = g_category.find(base->formID);
-		if (early != 0)
+		if (ovr != -2)
+			result = ApplyOverride(ovr, dz);
+		else if (early != 0)
 			result = early;
 		else if (cat != g_category.end())
 			result = StateForCategory(cat->second, obj, dz);
@@ -254,7 +328,7 @@ namespace Activation
 			if (dist < 200.0f) result = ByHeight(dz);
 			break;
 		}
-		_MESSAGE("ESD: [ativacao] regra: tipo=%d perk=%d nome='%s' dist=%.0f dz=%.0f alt=%.0f%%%s -> estado %d", type, (int)perkType, name.c_str(), dist, dz, dz / AAGlobal(0x8BB, 121.5f) * 100.0f, (early != 0) ? " (perk)" : ((cat != g_category.end()) ? " (lista)" : ""), result);
+		_MESSAGE("ESD: [ativacao] regra: base=%08X tipo=%d perk=%d nome='%s' dist=%.0f dz=%.0f alt=%.0f%%%s -> estado %d", (unsigned)base->formID, type, (int)perkType, name.c_str(), dist, dz, dz / AAGlobal(0x8BB, 121.5f) * 100.0f, (ovr != -2) ? " (mapa)" : (early != 0) ? " (perk)" : ((cat != g_category.end()) ? " (lista)" : ""), result);
 		return result;
 	}
 

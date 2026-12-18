@@ -9,6 +9,7 @@
 #include <Skyrim/Menus/UIMessage.h>
 #include <Skyrim/Events/MenuEvent.h>
 #include <cmath>
+#include <string>
 #include <windows.h>
 
 #include "Widget.h"
@@ -45,6 +46,22 @@ namespace
 	DWORD		g_lastReopen = 0;
 	int			g_reopens[2] = { 0, 0 };				// quantas vezes a vigia reabriu cada widget
 	int			g_last[4] = { 9999, 9999, 9999, 9999 };		// ultimos valores enviados: fome, sede, sono, corpo
+
+	// 0 = o widget e carregado DENTRO do HUD do jogo (como fazem os widgets do SkyUI); 1 = menu proprio (antigo)
+	int Host() { return (int)ESDSettings::GetFloat("iWidgetHost", 0.0f); }
+
+	Widget::HudClip g_clip[2] =
+	{
+		{ "ESDWidgetHolder0", "widget._x", 31000, nullptr, 0, 0, false, false, false },
+		{ "ESDWidgetHolder1", "widget._x", 31001, nullptr, 0, 0, false, false, false }
+	};
+
+	// caminho completo de uma funcao/variavel do widget
+	std::string P(int id, const char *fn)
+	{
+		std::string s = (Host() == 0) ? (std::string("_root.") + g_clip[id].holder + ".widget.") : std::string("_root.widget.");
+		return s + fn;
+	}
 
 	bool Enabled(int id)
 	{
@@ -91,13 +108,13 @@ namespace
 	}
 
 	// setBodyHealthValue(percentagem): so um argumento
-	void SendBody(GFxMovieView *view, int mag, bool force)
+	void SendBody(GFxMovieView *view, const char *fn, int mag, bool force)
 	{
 		if (!force && g_last[3] == mag)
 			return;
 		GFxValue arg;
 		arg.SetNumber((double)mag);
-		if (view->Invoke("_root.widget.setBodyHealthValue", nullptr, &arg, 1))
+		if (view->Invoke(fn, nullptr, &arg, 1))
 			g_last[3] = mag;
 		else
 			_MESSAGE("ESD: falhou ao chamar setBodyHealthValue no widget opcional");
@@ -123,17 +140,17 @@ namespace
 			if (s.hungry)
 			{
 				Compute(Needs::Get(Needs::kHungry), 1440.0f, 1440.0f, (dayToDie > 0.0f) ? 4320.0f * dayToDie : 1440.0f, mag, pos);
-				SendMeter(view, "_root.widget.setHungryValue", 0, mag, pos, force);
+				SendMeter(view, P(id, "setHungryValue").c_str(), 0, mag, pos, force);
 			}
 			if (s.thirsty)
 			{
 				Compute(Needs::Get(Needs::kThirsty), 1440.0f, 1440.0f, (dayToDie > 0.0f) ? 4320.0f * dayToDie : 1440.0f, mag, pos);
-				SendMeter(view, "_root.widget.setThirstyValue", 1, mag, pos, force);
+				SendMeter(view, P(id, "setThirstyValue").c_str(), 1, mag, pos, force);
 			}
 			if (s.sleepiness)
 			{
 				Compute(Needs::Get(Needs::kSleepy), 720.0f, 2160.0f, (dayToDie > 0.0f) ? 1440.0f * dayToDie : 1440.0f, mag, pos);
-				SendMeter(view, "_root.widget.setSleepinessValue", 2, mag, pos, force);
+				SendMeter(view, P(id, "setSleepinessValue").c_str(), 2, mag, pos, force);
 			}
 		}
 		else if (s.bodyHealth)
@@ -145,7 +162,7 @@ namespace
 			int m = (int)fabsf(pct);
 			if (m < 1) m = 1;
 			if (m > 100) m = 100;
-			SendBody(view, m, force);
+			SendBody(view, P(id, "setBodyHealthValue").c_str(), m, force);
 		}
 	}
 
@@ -160,6 +177,14 @@ namespace
 	// Garante o estado de visibilidade: visivel se ativado e nenhum menu que pause o jogo estiver aberto.
 	void UpdateVisibility(GFxMovieView *view, int id)
 	{
+		if (Host() == 0)
+		{
+			// dentro do HUD: so se esconde o nosso clip (o HUD inteiro ja some nos menus)
+			GFxValue vis;
+			vis.SetBoolean(Enabled(id) && !g_userHidden);
+			view->SetVariable((std::string("_root.") + g_clip[id].holder + "._visible").c_str(), vis);
+			return;
+		}
 		MenuManager *mm = MenuManager::GetSingleton();
 		bool pauseOpen = mm && mm->numPauseGame != 0;
 		bool show = Enabled(id) && !pauseOpen && !g_userHidden;
@@ -174,10 +199,10 @@ namespace
 
 		GFxValue flag;
 		flag.SetBoolean(enabled);
-		bool okInit = view->Invoke("_root.widget.initNumbers", nullptr, &flag, 1);
+		bool okInit = view->Invoke(P(id, "initNumbers").c_str(), nullptr, &flag, 1);
 
-		InvokeNumber(view, "_root.widget.setAlpha", ESDSettings::GetFloat(c.alphaKey, 90.0f));
-		InvokeNumber(view, "_root.widget.setScale", ESDSettings::GetFloat(c.scaleKey, 80.0f));
+		InvokeNumber(view, P(id, "setAlpha").c_str(), ESDSettings::GetFloat(c.alphaKey, 90.0f));
+		InvokeNumber(view, P(id, "setScale").c_str(), ESDSettings::GetFloat(c.scaleKey, 80.0f));
 
 		// As posicoes das definicoes sao relativas ao centro de uma area de 1280x720; converte-se para o palco do SWF
 		// e limita-se a ficar dentro dele.
@@ -193,21 +218,21 @@ namespace
 		GFxValue pos[2];
 		pos[0].SetNumber(x);
 		pos[1].SetNumber(y);
-		bool okPos = view->Invoke("_root.widget.setPosition", nullptr, pos, 2);
+		bool okPos = view->Invoke(P(id, "setPosition").c_str(), nullptr, pos, 2);
 
 		GFxValue gx, gy, gv;
 		gx.SetNumber(x);
 		gy.SetNumber(y);
 		gv.SetBoolean(true);
-		view->SetVariable("_root.widget._x", gx);
-		view->SetVariable("_root.widget._y", gy);
-		view->SetVariable("_root.widget._visible", gv);
+		view->SetVariable(P(id, "_x").c_str(), gx);
+		view->SetVariable(P(id, "_y").c_str(), gy);
+		view->SetVariable(P(id, "_visible").c_str(), gv);
 
 		UpdateVisibility(view, id);
 		ApplyValues(view, id, true);
 
 		_MESSAGE("ESD: widget %d configurado (ativado=%d, palco %gx%g, posicao %g,%g, initNumbers=%d, setPosition=%d, visivel=%d)",
-			id, enabled ? 1 : 0, sw, sh, x, y, okInit ? 1 : 0, okPos ? 1 : 0, view->GetVisible() ? 1 : 0);
+			id, enabled ? 1 : 0, sw, sh, x, y, okInit ? 1 : 0, okPos ? 1 : 0, (Host() == 0) ? 1 : (view->GetVisible() ? 1 : 0));
 	}
 
 	//-----------------------------------------------------------
@@ -268,6 +293,25 @@ namespace
 		void Run() override
 		{
 			Perf::Scope perfScope(Perf::kWidgetUI);
+			if (Host() == 0)
+			{
+				GFxMovieView *hud = Widget::HudView();
+				if (!hud) return;
+				static const char *const kPaths[3] = { "EatingSleepingDrinking/KNNWidgetMeter.swf", "Interface/EatingSleepingDrinking/KNNWidgetMeter.swf", "../EatingSleepingDrinking/KNNWidgetMeter.swf" };
+				static const char *const kPathsOp[3] = { "EatingSleepingDrinking/KNNWidgetMeter_Optional.swf", "Interface/EatingSleepingDrinking/KNNWidgetMeter_Optional.swf", "../EatingSleepingDrinking/KNNWidgetMeter_Optional.swf" };
+				for (int id = 0; id < 2; id++)
+				{
+					if (!Enabled(id))
+					{
+						if (g_clip[id].ready) UpdateVisibility(hud, id);
+						continue;
+					}
+					if (!Widget::HudEnsure(g_clip[id], id ? kPathsOp : kPaths, 3)) continue;
+					if (m_configure || !g_clip[id].configured) { ApplyConfig(hud, id); g_clip[id].configured = true; }
+					else { ApplyValues(hud, id, false); UpdateVisibility(hud, id); }
+				}
+				return;
+			}
 			for (int id = 0; id < 2; id++)
 			{
 				if (!g_menu[id]) continue;
@@ -332,8 +376,12 @@ namespace Widget
 		if (g_registered) return;
 		MenuManager *mm = MenuManager::GetSingleton();
 		if (!mm) return;
-		mm->Register(kCfg[0].menuName, []() -> IMenu * { return new IWidgetMenu(0); });
-		mm->Register(kCfg[1].menuName, []() -> IMenu * { return new IWidgetMenu(1); });
+		if (Host() != 0)
+		{
+			mm->Register(kCfg[0].menuName, []() -> IMenu * { return new IWidgetMenu(0); });
+			mm->Register(kCfg[1].menuName, []() -> IMenu * { return new IWidgetMenu(1); });
+		}
+		else _MESSAGE("ESD: widgets dentro do HUD do jogo (iWidgetHost=0); sem menus proprios");
 		mm->GetMenuOpenCloseEventSource()->AddEventSink(&g_sink);
 		g_registered = true;
 		g_userHidden = ESDSettings::GetFloat("bWidgetUserHidden", 0.0f) != 0.0f;
@@ -343,6 +391,7 @@ namespace Widget
 	void Open()
 	{
 		if (!g_registered) return;
+		if (Host() == 0) { QueueTask(true); return; }
 		UIManager *ui = UIManager::GetSingleton();
 		if (!ui) return;
 		for (int id = 0; id < 2; id++)
@@ -352,20 +401,21 @@ namespace Widget
 
 	void QueueConfigure()
 	{
-		bool anyOpen = g_menu[0] || g_menu[1];
+		bool anyOpen = (Host() == 0) || g_menu[0] || g_menu[1];
 		if (anyOpen) QueueTask(true);
 		Open();			// abre o que esteja ativado e ainda fechado (ao abrir, configura-se sozinho)
 	}
 
 	void QueueUpdate()
 	{
-		if (g_menu[0] || g_menu[1]) QueueTask(false);
+		if (Host() == 0 || g_menu[0] || g_menu[1]) QueueTask(false);
 	}
 
 	// Se o jogo fechar um widget ativado (por exemplo em combate ou numa cena), volta a abri-lo.
 	void Watchdog()
 	{
 		if (!g_registered || !Needs::IsReady()) return;		// nunca no menu principal nem durante o carregamento
+		if (Host() == 0) { QueueTask(false); return; }
 		DWORD now = GetTickCount();
 		if (g_lastReopen != 0 && now - g_lastReopen < 8000) return;
 		for (int id = 0; id < 2; id++)
@@ -388,5 +438,55 @@ namespace Widget
 		ESDSettings::Save();
 		Overlay::Push(g_userHidden ? "ESD HUD: hidden" : "ESD HUD: shown");
 		QueueTask(false);			// aplica a visibilidade ja
+	}
+
+	// vista do HUD Menu do jogo (nullptr se nao existir)
+	GFxMovieView *HudView()
+	{
+		MenuManager *mm = MenuManager::GetSingleton();
+		if (!mm) return nullptr;
+		BSFixedString hudName("HUD Menu");
+		IMenu *hud = mm->GetMenu(hudName);
+		return hud ? hud->GetMovieView() : nullptr;
+	}
+
+	// Garante que o SWF esta carregado dentro do HUD (createEmptyMovieClip + loadMovie), como fazem os widgets do SkyUI.
+	// Tenta varios caminhos (o Scaleform resolve os relativos de forma diferente). Devolve true quando o clip ja existe.
+	bool HudEnsure(HudClip &c, const char *const *paths, int npaths)
+	{
+		GFxMovieView *v = HudView();
+		if (!v) { c.view = nullptr; c.ready = false; return false; }
+		if ((void *)v != c.view) { c.view = (void *)v; c.ready = false; c.configured = false; c.attempt = 0; c.lastTry = 0; c.failedLogged = false; }
+
+		std::string probe = std::string("_root.") + c.holder + "." + c.probe;
+		GFxValue t;
+		bool there = v->GetVariable(&t, probe.c_str()) && t.IsNumber();
+		if (there)
+		{
+			if (!c.ready) _MESSAGE("ESD: %s carregado no HUD (tentativa %d)", c.holder, c.attempt);
+			c.ready = true;
+			return true;
+		}
+		if (c.ready) { c.ready = false; c.configured = false; c.attempt = 0; c.lastTry = 0; c.failedLogged = false; }	// o HUD foi recarregado
+
+		DWORD now = GetTickCount();
+		if (c.lastTry != 0 && now - c.lastTry < 2500) return false;		// da tempo ao carregamento
+		if (c.attempt >= npaths * 2)
+		{
+			if (!c.failedLogged) { c.failedLogged = true; _MESSAGE("ERRO: %s nao carregou no HUD com nenhum dos caminhos", c.holder); }
+			return false;
+		}
+		const char *path = paths[c.attempt % npaths];
+		GFxValue args[2];
+		args[0].SetString(c.holder);
+		args[1].SetNumber((double)c.depth);
+		bool okCreate = v->Invoke("_root.createEmptyMovieClip", nullptr, args, 2);
+		GFxValue p;
+		p.SetString(path);
+		bool okLoad = v->Invoke((std::string("_root.") + c.holder + ".loadMovie").c_str(), nullptr, &p, 1);
+		_MESSAGE("ESD: %s: a carregar '%s' no HUD (criar=%d, loadMovie=%d)", c.holder, path, okCreate ? 1 : 0, okLoad ? 1 : 0);
+		c.attempt++;
+		c.lastTry = now;
+		return false;
 	}
 }

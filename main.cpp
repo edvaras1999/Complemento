@@ -333,7 +333,7 @@ namespace
 			Needs::ResyncClock();				// nao aplicar o tempo passado antes do carregamento
 			Needs::SetReady(true);
 			if (!Safe(8)) Debuff::QueueRefresh(Needs::kAll);
-			if (!Safe(1)) { g_openAt = GetTickCount() + 15000; g_openPending = 1; }
+			if (!Safe(1)) { g_openAt = GetTickCount() + 5000; g_openPending = 1; }
 			break;
 		}
 	}
