@@ -291,7 +291,7 @@ namespace Activation
 	// e ai que o objeto deve ser ativado, nao no inicio da animacao.
 	float ActivateTime(int state)
 	{
-		static const float k[37] = { 0f, 0.733f, 0.667f, 0.667f, 0.667f, 0.533f, 0.567f, 0.433f, 0.433f, 0.667f, 0.367f, 0.367f, 2f, 0.333f, 0.367f, 0.4f, 0.467f, 0f, 0f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.3f, 0.333f, 0.333f, 0.5f, 0.5f, 0.5f, 0.5f, 0.667f };
+		static const float k[37] = { 0.0f, 0.733f, 0.667f, 0.667f, 0.667f, 0.533f, 0.567f, 0.433f, 0.433f, 0.667f, 0.367f, 0.367f, 2.0f, 0.333f, 0.367f, 0.4f, 0.467f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.3f, 0.333f, 0.333f, 0.5f, 0.5f, 0.5f, 0.5f, 0.667f };
 		if (state == 300) return 0.7f;
 		if (state == 1000 || state == 1001) return 0.5f;
 		if (state >= 0 && state <= 36) return k[state];
