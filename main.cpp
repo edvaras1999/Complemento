@@ -13,6 +13,7 @@
 #include "Debuff.h"
 #include "Widget.h"
 #include "Overlay.h"
+#include "Khaos.h"
 #include "Activity.h"
 #include "Expression.h"
 #include "Hotkeys.h"
@@ -297,6 +298,7 @@ namespace
 		{
 		case SKSEMessagingInterface::kMessage_DataLoaded:
 			_MESSAGE("ESD: [arranque] dados carregados; a preparar");
+			Khaos::Install();
 			Food::FindLists();
 			_MESSAGE("ESD: [arranque] listas de alimentos feitas");
 			Animations::Init();

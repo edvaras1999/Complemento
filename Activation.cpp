@@ -50,7 +50,7 @@ namespace
 	}
 
 	// Variavel global do ActivationAnimations.esp (as do MCM do mod original). local = FormID sem o indice do plugin.
-	float AAGlobal(UInt32 local, float fallback)
+	TESGlobal *AAGlobalPtr(UInt32 local)
 	{
 		static UInt32 s_mod = 0xFFFFFFFF;
 		static bool s_tried = false;
@@ -62,10 +62,16 @@ namespace
 			if (f) s_mod = (UInt32)f->modIndex;
 			else _MESSAGE("ESD: [ativacao] ActivationAnimations.esp nao esta carregado: valores do MCM por omissao");
 		}
-		if (s_mod == 0xFFFFFFFF) return fallback;
+		if (s_mod == 0xFFFFFFFF) return NULL;
 		TESForm *form = LookupFormByID((s_mod << 24) | local);
-		if (!form || form->formType != FormType::Global) return fallback;
-		return static_cast<TESGlobal *>(form)->value;
+		if (!form || form->formType != FormType::Global) return NULL;
+		return static_cast<TESGlobal *>(form);
+	}
+
+	float AAGlobal(UInt32 local, float fallback)
+	{
+		TESGlobal *g = AAGlobalPtr(local);
+		return g ? g->value : fallback;
 	}
 
 	// Regras do mod original (percentagem da altura da cabeca virtual, MCM): >120 Jumping, >90 Tiptoe, >60 Standing,
@@ -353,7 +359,7 @@ namespace Activation
 	void FaceObject(VMState *state, TESObjectREFR *obj)
 	{
 		if (!state || !obj || !g_thePlayer) return;
-		if (AAGlobal(0x8E1, 0.0f) == 0.0f) return;					// _ESDFixAngle
+		if (AAGlobal(0x8E1, 0.0f) == 0.0f && ESDSettings::GetFloat("bActivationFace", 1.0f) == 0.0f) return;		// MCM _ESDFixAngle ou bActivationFace
 		SetAngleNative *fn = (SetAngleNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "SetAngle");
 		if (!fn || !fn->Validate(state)) return;
 		const double kPi = 3.14159265358979323846;
@@ -370,6 +376,50 @@ namespace Activation
 		if (state == 1000 || state == 1001) return 0.5f;
 		if (state >= 0 && state <= 36) return k[state];
 		return 0.5f;
+	}
+
+	// ultimo objeto interagido (para associar uma animacao dentro do jogo)
+	UInt32 g_lastBase = 0;
+	int g_lastPerk = 0, g_lastType = 0;
+	void RememberLast(UInt32 base, int perk, int type) { g_lastBase = base; g_lastPerk = perk; g_lastType = type; }
+	float AAGet(UInt32 local, float fallback) { return AAGlobal(local, fallback); }
+	bool AASet(UInt32 local, float value)
+	{
+		TESGlobal *g = AAGlobalPtr(local);
+		if (!g) return false;
+		g->value = value;
+		return true;
+	}
+	bool GetLast(UInt32 *base, int *perk, int *type)
+	{
+		if (!g_lastBase) return false;
+		if (base) *base = g_lastBase;
+		if (perk) *perk = g_lastPerk;
+		if (type) *type = g_lastType;
+		return true;
+	}
+
+	// Guarda no ActivationMap.txt a regra "ultimo objeto -> estado" (ou "ultima categoria -> estado") e aplica-a logo.
+	bool BindLast(bool perkLevel, int state, char *msg, size_t n)
+	{
+		if (!g_lastBase) { _snprintf(msg, n, "Ainda nao interagiste com nenhum objeto"); return false; }
+		FILE *f = fopen("Data\\SKSE\\Plugins\\EatingSleepingDrinking\\ActivationMap.txt", "a");
+		if (!f) { _snprintf(msg, n, "Nao consegui escrever o ActivationMap.txt"); return false; }
+		if (perkLevel)
+		{
+			fprintf(f, "perk 0x%X = %d\t\t# tipo=%d\n", (unsigned)g_lastPerk, state, g_lastType);
+			g_ovPerk[g_lastPerk] = state;
+			_snprintf(msg, n, "Categoria 0x%X -> estado %d guardada", (unsigned)g_lastPerk, state);
+		}
+		else
+		{
+			fprintf(f, "base %08X = %d\t\t# tipo=%d perk=0x%X\n", (unsigned)g_lastBase, state, g_lastType, (unsigned)g_lastPerk);
+			g_ovBase[g_lastBase] = state;
+			_snprintf(msg, n, "Objeto %08X -> estado %d guardado", (unsigned)g_lastBase, state);
+		}
+		fclose(f);
+		_MESSAGE("ESD: [ativacao] %s", msg);
+		return true;
 	}
 
 	typedef _NativeFunction<Actor, bool>	IsSneakingNative;

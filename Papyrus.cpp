@@ -226,6 +226,10 @@ namespace
 	{
 		if (!obj || !g_thePlayer) return false;
 
+		{
+			TESForm *lb = obj->baseForm;
+			Activation::RememberLast(lb ? lb->formID : 0, (int)perkType, lb ? (int)lb->formType : -1);
+		}
 		if (ESDSettings::GetFloat("bActivationLog", 1.0f) != 0.0f)
 		{
 			TESForm *base = obj->baseForm;
@@ -265,6 +269,15 @@ namespace
 		g_pendTarget = obj->formID;
 		g_pendStart = nowReg;
 		g_pendDelayMs = (DWORD)(Activation::ActivateTime(chosen) / sp * 1000.0f) + 250;
+		// A DLL ativa o objeto no momento do ESDActivate (nao depende da historia/quest do mod: quando ela arranca, ninguem ativava)
+		{
+			DelayedPick *dp = new DelayedPick;
+			dp->target = obj->formID; dp->activator = g_thePlayer->formID; dp->ms = g_pendDelayMs;
+			g_schedTarget = obj->formID; g_schedTime = nowReg;
+			HANDLE hp = CreateThread(NULL, 0, &DelayedPickThread, dp, 0, NULL);
+			if (hp) { CloseHandle(hp); _MESSAGE("ESD: [ativacao] ativacao agendada para daqui a %u ms (momento da animacao)", (unsigned)dp->ms); }
+			else { g_schedTarget = 0; delete dp; }
+		}
 		QueueTask(new PlayStateTask(chosen, ESDSettings::GetFloat("fActivationSpeed", 1.0f), obj->formID));
 		return true;
 	}

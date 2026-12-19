@@ -18,6 +18,7 @@
 #include "Widget.h"
 #include "Overlay.h"
 #include "ActivationStates.h"
+#include "Activation.h"
 
 namespace
 {
@@ -158,6 +159,26 @@ namespace
 		virtual void Run() override { StepState(m_dir); }
 		virtual void Dispose() override {}
 	};
+	// Associa o ultimo objeto (ou a categoria dele) ao estado que esta em teste e guarda no ActivationMap.txt
+	class BindTask : public TaskDelegate
+	{
+		bool m_perk;
+	public:
+		explicit BindTask(bool perk) : m_perk(perk) {}
+		virtual void Run() override
+		{
+			int st = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
+			if (st <= 0) { Overlay::Push("Escolhe primeiro o estado de teste (+ / -) e interage com o objeto"); return; }
+			char msg[160];
+			bool ok = Activation::BindLast(m_perk, st, msg, sizeof(msg));
+			Overlay::Push(msg);
+			if (ok) { ESDSettings::SetFloat("iActivationForceState", 0.0f); ESDSettings::Save(); }		// volta ao automatico para ver a regra a funcionar
+		}
+		virtual void Dispose() override {}
+	};
+	BindTask g_bindTask(false);
+	BindTask g_bindPerkTask(true);
+
 	StateTask g_upTask(+1);
 	StateTask g_downTask(-1);
 
@@ -165,8 +186,8 @@ namespace
 	{
 		bool mealsDown = false;
 		int tick = 0;
-		UINT mealsVk = 0, toggleVk = 0, upVk = 0, downVk = 0;
-		bool upDown = false, downDown = false;
+		UINT mealsVk = 0, toggleVk = 0, upVk = 0, downVk = 0, bindVk = 0, bindPerkVk = 0;
+		bool upDown = false, downDown = false, bindDown = false, bindPerkDown = false;
 		DWORD holdMs = 600, toggleSince = 0;
 		bool toggleFired = false;
 		for (;;)
@@ -178,10 +199,12 @@ namespace
 				toggleVk = VirtualKey((int)ESDSettings::GetFloat("iWidgetToggleKey", 21.0f));
 				upVk = VirtualKey((int)ESDSettings::GetFloat("iActivationUpKey", 78.0f));
 				downVk = VirtualKey((int)ESDSettings::GetFloat("iActivationDownKey", 74.0f));
+				bindVk = VirtualKey((int)ESDSettings::GetFloat("iActivationBindKey", 55.0f));
+				bindPerkVk = VirtualKey((int)ESDSettings::GetFloat("iActivationBindPerkKey", 181.0f));
 				float s = ESDSettings::GetFloat("fWidgetToggleSeconds", 0.6f);
 				holdMs = (DWORD)((s < 0.2f ? 0.2f : s) * 1000.0f);
 			}
-			if (!GameHasFocus()) { mealsDown = false; toggleSince = 0; toggleFired = false; upDown = downDown = false; continue; }
+			if (!GameHasFocus()) { mealsDown = false; toggleSince = 0; toggleFired = false; upDown = downDown = bindDown = bindPerkDown = false; continue; }
 
 			const SKSEPlugin *plugin = SKSEPlugin::GetSingleton();
 			const SKSETaskInterface *task = plugin ? plugin->GetInterface<SKSETaskInterface>() : nullptr;
@@ -220,6 +243,18 @@ namespace
 				bool down = (GetAsyncKeyState((int)downVk) & 0x8000) != 0;
 				if (down && !downDown && task) task->AddTask(&g_downTask);
 				downDown = down;
+			}
+			if (bindVk)
+			{
+				bool down = (GetAsyncKeyState((int)bindVk) & 0x8000) != 0;
+				if (down && !bindDown && task) task->AddTask(&g_bindTask);
+				bindDown = down;
+			}
+			if (bindPerkVk)
+			{
+				bool down = (GetAsyncKeyState((int)bindPerkVk) & 0x8000) != 0;
+				if (down && !bindPerkDown && task) task->AddTask(&g_bindPerkTask);
+				bindPerkDown = down;
 			}
 		}
 		return 0;

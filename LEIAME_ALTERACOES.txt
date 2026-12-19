@@ -1,10 +1,11 @@
-Substitui estes 8 ficheiros no repositorio e compila (substitui o v4).
+Substitui estes 12 ficheiros no repositorio (inclui o ESDPlugin.vcxproj, que agora lista Khaos.cpp e Khaos.h) e compila.
 
-1) HUD: o widget (KNNWidgetMeter.swf, que e um widget de HUD no estilo SkyUI) e as mensagens ao centro passam a ser carregados
-   DENTRO do HUD Menu do jogo (createEmptyMovieClip + loadMovie), sem registar menus proprios. iWidgetHost=0 (por omissao).
-   iWidgetHost=1 volta ao menu proprio antigo.
-   No ESDPlugin.log aparece: "ESDWidgetHolder0: a carregar '<caminho>' no HUD" e "ESDWidgetHolder0 carregado no HUD (tentativa N)".
-   Tenta 3 caminhos do SWF; se nenhum carregar aparece "ERRO: ... nao carregou no HUD".
-2) ActivationMap.txt: regras editaveis (por objeto ou por categoria). Ver Catalogo_Ativacao.xlsx.
-3) Ativacao no momento do ESDActivate; ignora cliques repetidos durante a animacao (do v4).
-4) O log de ativacao mostra agora base=... e se a regra veio do mapa, da perk ou da lista.
+NOVO: painel de controlo no KHA-OS (substitui o MCM)
+- O KHA-OS (API v2, como no AnimStance) chama KHAOS_Query / KHAOS_ToggleMenu / KHAOS_RenderFrame / KHAOS_ProcessWndProc, que estao em Khaos.cpp.
+- No menu do KHA-OS aparece "ESD + Animacoes LE". Tambem pode abrir-se com uma tecla: iPanelKey no Settings.json (codigo DIK; 0 = so pelo KHA-OS).
+- Separadores: Necessidades | HUD | Acoes (ESD) | Ativacao. Rato (clique, roda), setas, Enter, Tab/PageUp/PageDown, Esc.
+- Ativacao: as regras do MCM original (altura da cabeca, percentagens, velocidade, virar, terceira pessoa, arma na mao, portas trancadas)
+  sao lidas e gravadas nas variaveis do ActivationAnimations.esp, e o seletor de estado de teste com os botoes
+  "Guardar: este objeto / toda a categoria" escreve no ActivationMap.txt.
+- Log: "painel KHA-OS aberto/fechado", "captura de teclas ligada".
+Nada disto foi compilado nem testado em jogo (nao tenho o KHA-OS aqui): se algo nao compilar, manda os PRIMEIROS ERROS.

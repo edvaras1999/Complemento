@@ -134,6 +134,7 @@ namespace
 		Add("port", "fWidgetToggleSeconds", 0.6f);	// segundos a manter a tecla premida
 		Add("port", "iEffectsInDLL", 2);				// efeitos dos buffs na DLL: 0 = nunca, 1 = sempre, 2 = so se o .esp nao tiver os scripts de efeito
 		Add("port", "bPortHotkeys", 1);				// 0 desliga as teclas (refeicoes, esconder widgets): serve para isolar problemas de desempenho
+		Add("port", "iPanelKey", 0);					// tecla (DIK) que abre o painel de controlo sem passar pelo menu do KHA-OS; 0 = so pelo KHA-OS
 		Add("port", "iWidgetHost", 0);				// 0 = widgets e mensagens dentro do HUD do jogo (como o SkyUI, nao trava o HDT); 1 = menus proprios (antigo)
 		Add("port", "iMenuMode", 0);					// teste dos menus: 0 normal, 1 so DoNotDeleteOnClose, 2 DoNotDeleteOnClose + DoNotPreventGameSave
 		Add("port", "bActivationNoSneak", 0);		// 1 = sem animacao de ativacao enquanto o jogador esta agachado (furtivo)
@@ -143,7 +144,10 @@ namespace
 		Add("port", "iActivationForceState", 0);		// TESTE das animacoes de ativacao: 0 = desligado; 1..36 (ou 300, 1000) = forca esse estado em todas as ativacoes
 		Add("port", "fActivationSpeed", 1.0f);			// velocidade da animacao de ativacao (fESDPlayBackSpeed)
 		Add("port", "iActivationUpKey", 78);			// tecla do teste: proximo estado de ativacao (78 = + do teclado numerico)
-		Add("port", "iActivationDownKey", 74);			// tecla do teste: estado anterior (74 = - do teclado numerico)
+		Add("port", "iActivationDownKey", 74);
+		Add("port", "iActivationBindKey", 55);			// associar o objeto que acabaste de ativar ao estado em teste (55 = * do teclado numerico)
+		Add("port", "iActivationBindPerkKey", 181);	// associar toda a categoria desse objeto (181 = / do teclado numerico)
+		Add("port", "bActivationFace", 1);				// 1 = vira o jogador para o objeto antes da animacao (como o Immersive Interactions)			// tecla do teste: estado anterior (74 = - do teclado numerico)
 		Add("port", "bActivationAuto", 1);			// 1 = escolhe sozinho a animacao de ativacao conforme o objeto; 0 = so o modo de teste
 		Add("port", "bActivationLog", 1);				// 1 = regista no log o que o jogo sabe de cada objeto ativado (para afinar as regras)
 		Add("port", "bWidgetUserHidden", 0);		// estado atual: 1 = widgets escondidos pelo jogador
