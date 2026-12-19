@@ -39,6 +39,10 @@ struct KHAOS_PluginInfo
 
 namespace
 {
+	// std::max/min chocam com as macros max/min do windows.h
+	template<class T> inline T PMax(T a, T b) { return a > b ? a : b; }
+	template<class T> inline T PMin(T a, T b) { return a < b ? a : b; }
+
 	const uintptr_t kInputCallsite = 0x00A68F86;	// call do InputEventDispatcher (TESV.exe 1.9.32.0), verificado pelo AnimStance/RunicWheel
 
 	// ---- estado partilhado --------------------------------------------------------------------------------------------------
@@ -131,7 +135,7 @@ namespace
 					for (int x = 0; x < kTex; ++x)
 					{
 						const uint32_t p = src[(size_t)y * kTex + x];
-						unsigned a = ((p >> 16) & 255); a = std::max<unsigned>(a, (p >> 8) & 255); a = std::max<unsigned>(a, p & 255);
+						unsigned a = ((p >> 16) & 255); a = PMax<unsigned>(a, (p >> 8) & 255); a = PMax<unsigned>(a, p & 255);
 						dst[x] = (a << 24) | 0x00FFFFFFu;
 					}
 				}
@@ -182,7 +186,7 @@ namespace
 		static unsigned char Ch(const std::string &s, size_t i) { return (unsigned char)s[i]; }
 		float measure(const std::string &s, float px)
 		{
-			px = std::max(px, kMinPx);
+			px = PMax(px, kMinPx);
 			const float k = px / kFontPx;
 			float w = 0;
 			for (size_t i = 0; i < s.size(); ++i) { unsigned c = Ch(s, i); w += g_adv[(c < 0x20) ? '?' : c] * k; }
@@ -191,7 +195,7 @@ namespace
 		// texto Latin-1/ASCII com o canto superior esquerdo em (x, y); corta com "..." alem de maxW
 		float text(float x, float y, float px, DWORD col, const std::string &s, float maxW = 1e9f)
 		{
-			px = std::max(px, kMinPx);
+			px = PMax(px, kMinPx);
 			const float k = px / kFontPx;
 			const float total = measure(s, px);
 			const bool cut = total > maxW;
@@ -350,14 +354,14 @@ namespace
 	{
 		float st = r.step > 0 ? r.step : 1.f;
 		float v = Activation::AAGet((UInt32)r.id, 0.f) + dir * st;
-		v = std::max(r.mn, std::min(r.mx, v));
+		v = PMax(r.mn, PMin(r.mx, v));
 		v = floorf(v / st + 0.5f) * st;
 		Activation::AASet((UInt32)r.id, v);
 	}
 	void StepKey(const PRow &r, int dir)
 	{
 		float v = ESDSettings::GetFloat(r.key, 0.f) + dir * r.step;
-		v = std::max(r.mn, std::min(r.mx, v));
+		v = PMax(r.mn, PMin(r.mx, v));
 		v = floorf(v / (r.step > 0 ? r.step : 1.f) + 0.5f) * (r.step > 0 ? r.step : 1.f);
 		ESDSettings::SetFloat(r.key, v); Changed(r.key);
 	}
@@ -397,8 +401,8 @@ namespace
 	PGeo MakeGeo(int w, int h)
 	{
 		PGeo g;
-		g.s = std::max(0.6f, std::min(1.8f, h / 1080.f));
-		g.pw = std::min((float)w - 40.f, 1060.f * g.s); g.ph = std::min((float)h - 40.f, 820.f * g.s);
+		g.s = PMax(0.6f, PMin(1.8f, h / 1080.f));
+		g.pw = PMin((float)w - 40.f, 1060.f * g.s); g.ph = PMin((float)h - 40.f, 820.f * g.s);
 		g.px = (w - g.pw) * .5f; g.py = (h - g.ph) * .5f;
 		g.headH = 64.f * g.s; g.tabH = 46.f * g.s; g.rowH = 44.f * g.s; g.footH = 40.f * g.s;
 		g.contentY = g.py + g.headH + g.tabH + 8.f * g.s;
@@ -473,7 +477,7 @@ namespace
 		BuildRows(g_tab, rows);
 		const int n = (int)rows.size();
 		const float contentTotal = n * g.rowH;
-		const float maxScroll = std::max(0.f, contentTotal - g.contentH);
+		const float maxScroll = PMax(0.f, contentTotal - g.contentH);
 
 		// teclado (fila preenchida pelo hook)
 		std::vector<int> keys; keys.swap(g_keys);
@@ -599,7 +603,7 @@ namespace
 		// barra de rolagem
 		if (maxScroll > 0.f)
 		{
-			const float bx = g.px + g.pw - 18.f * g.s, th = std::max(30.f * g.s, g.contentH * g.contentH / contentTotal);
+			const float bx = g.px + g.pw - 18.f * g.s, th = PMax(30.f * g.s, g.contentH * g.contentH / contentTotal);
 			const float ty = clipTop + (g.contentH - th) * (g_scroll[g_tab] / maxScroll);
 			b.rect(bx, clipTop, 6.f * g.s, g.contentH, 0x40FFFFFF); b.rect(bx, ty, 6.f * g.s, th, kEdge);
 		}
