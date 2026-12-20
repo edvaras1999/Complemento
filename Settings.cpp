@@ -134,6 +134,7 @@ namespace
 		Add("port", "fWidgetToggleSeconds", 0.6f);	// segundos a manter a tecla premida
 		Add("port", "iEffectsInDLL", 2);				// efeitos dos buffs na DLL: 0 = nunca, 1 = sempre, 2 = so se o .esp nao tiver os scripts de efeito
 		Add("port", "bPortHotkeys", 1);				// 0 desliga as teclas (refeicoes, esconder widgets): serve para isolar problemas de desempenho
+		Add("port", "iLabKey", 210);					// tecla do laboratorio de animacoes (210 = Insert); muda-se no painel do KHA-OS, separador Teclas
 		Add("port", "iPanelKey", 0);					// tecla (DIK) que abre o painel de controlo sem passar pelo menu do KHA-OS; 0 = so pelo KHA-OS
 		Add("port", "iWidgetHost", 0);				// 0 = widgets e mensagens dentro do HUD do jogo (como o SkyUI, nao trava o HDT); 1 = menus proprios (antigo)
 		Add("port", "iMenuMode", 0);					// teste dos menus: 0 normal, 1 so DoNotDeleteOnClose, 2 DoNotDeleteOnClose + DoNotPreventGameSave

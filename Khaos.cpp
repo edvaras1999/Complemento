@@ -23,6 +23,7 @@ namespace Activation
 	float AAGet(UInt32 local, float fallback);
 	bool AASet(UInt32 local, float value);
 	bool BindLast(bool perkLevel, int state, char *msg, size_t n);
+	bool GetBindMsg(char *out, size_t n, unsigned long *tick);
 }
 
 // ---- ABI minima (SKSE 1.7.3 / KHA-OS v2 / eventos de input do Skyrim LE) -------------------------------------------------
@@ -50,7 +51,10 @@ namespace
 	volatile LONG g_csInit = 0;
 	volatile LONG g_open = 0, g_hosted = 0, g_installed = 0;
 	int			g_tab = 0;
-	float		g_scroll[4] = { 0, 0, 0, 0 };
+	float		g_scroll[5] = { 0, 0, 0, 0, 0 };
+	int			g_capture = -1;					// indice da tecla a capturar (-1 = nenhuma)
+	volatile LONG g_lab = 0;				// laboratorio de animacoes (HUD independente do painel)
+	int			g_mouseMsgs = 0;
 	int			g_sel = 0;					// linha selecionada com o teclado
 	float		g_mx = -1.f, g_my = -1.f;
 	bool		g_click = false;
@@ -119,6 +123,12 @@ namespace
 			ABC abc;
 			if (GetCharABCWidthsW(dc, wc, wc, &abc)) g_adv[ch] = (float)(abc.abcA + (int)abc.abcB + abc.abcC);
 			else { SIZE sz; GetTextExtentPoint32W(dc, &wc, 1, &sz); g_adv[ch] = (float)sz.cx; }
+		}
+		{
+			wchar_t face[64] = L""; char nf[64] = "?";
+			GetTextFaceW(dc, 63, face);
+			WideCharToMultiByte(CP_ACP, 0, face, -1, nf, 63, NULL, NULL);
+			_MESSAGE("ESD: painel: fonte '%s' (adv: A=%.1f W=%.1f i=%.1f espaco=%.1f)", nf, g_adv['A'], g_adv['W'], g_adv['i'], g_adv[' ']);
 		}
 		GdiFlush();
 		IDirect3DTexture9 *tex = NULL;
@@ -220,7 +230,7 @@ namespace
 	};
 
 	// ---- linhas do painel ------------------------------------------------------------------------------------------------------
-	enum RowType { R_HEADER, R_TOGGLE, R_STEP, R_BUTTON, R_TEXT, R_STATE, R_GTOGGLE, R_GSTEP };
+	enum RowType { R_HEADER, R_TOGGLE, R_STEP, R_BUTTON, R_TEXT, R_STATE, R_GTOGGLE, R_GSTEP, R_KEY };
 	struct PRow
 	{
 		int			type;
@@ -253,7 +263,43 @@ namespace
 	}
 	void PBtn(std::vector<PRow> &r, const char *label, int id) { PRow x; x.type = R_BUTTON; x.label = label; x.id = id; r.push_back(x); }
 
-	const char *kTabs[4] = { "Necessidades", "HUD", "Acoes (ESD)", "Ativacao" };
+
+	struct KeyCfg { const char *label; const char *key; };
+	const KeyCfg kKeys[6] =
+	{
+		{ "Abrir/fechar o laboratorio de animacoes", "iLabKey" },
+		{ "Estado de teste seguinte", "iActivationUpKey" },
+		{ "Estado de teste anterior", "iActivationDownKey" },
+		{ "Guardar: este objeto", "iActivationBindKey" },
+		{ "Guardar: toda a categoria", "iActivationBindPerkKey" },
+		{ "Abrir este painel (sem o KHA-OS)", "iPanelKey" }
+	};
+
+	std::string DikLabel(int sc)
+	{
+		if (sc <= 0) return "Nenhuma";
+		char b[24];
+		if (sc >= 2 && sc <= 10) { _snprintf(b, sizeof b, "%d", sc - 1); b[sizeof b - 1] = 0; return b; }
+		if (sc == 11) return "0";
+		if (sc >= 16 && sc <= 25) { static const char *r1[] = { "Q","W","E","R","T","Y","U","I","O","P" }; return r1[sc - 16]; }
+		if (sc >= 30 && sc <= 38) { static const char *r2[] = { "A","S","D","F","G","H","J","K","L" }; return r2[sc - 30]; }
+		if (sc >= 44 && sc <= 50) { static const char *r3[] = { "Z","X","C","V","B","N","M" }; return r3[sc - 44]; }
+		if (sc >= 59 && sc <= 68) { _snprintf(b, sizeof b, "F%d", sc - 58); b[sizeof b - 1] = 0; return b; }
+		switch (sc)
+		{
+		case 87: return "F11"; case 88: return "F12";
+		case 12: return "-"; case 13: return "="; case 15: return "Tab"; case 28: return "Enter"; case 29: return "Ctrl"; case 42: return "Shift";
+		case 54: return "Shift dir."; case 55: return "Num *"; case 56: return "Alt"; case 57: return "Espaco"; case 58: return "Caps";
+		case 71: return "Num 7"; case 72: return "Num 8"; case 73: return "Num 9"; case 74: return "Num -"; case 75: return "Num 4"; case 76: return "Num 5";
+		case 77: return "Num 6"; case 78: return "Num +"; case 79: return "Num 1"; case 80: return "Num 2"; case 81: return "Num 3"; case 82: return "Num 0"; case 83: return "Num .";
+		case 156: return "Num Enter"; case 181: return "Num /"; case 199: return "Home"; case 200: return "Seta cima"; case 201: return "PgUp"; case 203: return "Seta esq.";
+		case 205: return "Seta dir."; case 207: return "End"; case 208: return "Seta baixo"; case 209: return "PgDn"; case 210: return "Insert"; case 211: return "Delete";
+		}
+		_snprintf(b, sizeof b, "Tecla %d", sc); b[sizeof b - 1] = 0; return b;
+	}
+
+	const char *kTabs[5] = { "Necessidades", "HUD", "Acoes (ESD)", "Ativacao", "Teclas" };
+	const int kNumTabs = 5;
 
 	void BuildRows(int tab, std::vector<PRow> &r)
 	{
@@ -302,7 +348,7 @@ namespace
 			PTog(r, "Lavar o corpo", "bWashBody"); PTog(r, "Acampar (saco-cama)", "bBedrollCamping"); PTog(r, "Absorver alma de dragao", "bAbsorbDragonSoul");
 			PTog(r, "Beber de barris", "bDrinkWaterFromBarrel"); PTog(r, "Forcar animacoes", "bForcedPlayingAnimations"); PTog(r, "Ativar animacoes do porte", "bPortAnimations");
 		}
-		else
+		else if (tab == 3)
 		{
 			PHeader(r, "Ativacao de objetos");
 			PTog(r, "Animacoes automaticas", "bActivationAuto"); PTog(r, "Virar para o objeto", "bActivationFace");
@@ -337,9 +383,18 @@ namespace
 				s.label = buf; r.push_back(s);
 			}
 		}
+		else
+		{
+			PHeader(r, "Teclas (clica ou Enter e carrega na nova tecla; Esc cancela)");
+			for (int i = 0; i < 6; ++i)
+			{
+				PRow x; x.type = R_KEY; x.label = kKeys[i].label; x.key = kKeys[i].key; x.id = i; r.push_back(x);
+			}
+			PText(r, "O laboratorio de animacoes e os atalhos funcionam sem abrir este painel.");
+		}
 	}
 
-	bool PSelectable(const PRow &r) { return r.type == R_TOGGLE || r.type == R_STEP || r.type == R_BUTTON || r.type == R_STATE || r.type == R_GTOGGLE || r.type == R_GSTEP; }
+	bool PSelectable(const PRow &r) { return r.type == R_KEY || r.type == R_TOGGLE || r.type == R_STEP || r.type == R_BUTTON || r.type == R_STATE || r.type == R_GTOGGLE || r.type == R_GSTEP; }
 
 	void Changed(const char *key)
 	{
@@ -384,6 +439,7 @@ namespace
 		else if (r.type == R_GSTEP) GStep(r, +1);
 		else if (r.type == R_STEP) StepKey(r, +1);
 		else if (r.type == R_BUTTON) DoBind(r.id == 2);
+		else if (r.type == R_KEY) { g_capture = r.id; SetStatus("Carrega na nova tecla (Esc cancela)"); }
 		else if (r.type == R_STATE)
 		{
 			const int cur = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
@@ -404,7 +460,7 @@ namespace
 		g.s = PMax(0.6f, PMin(1.8f, h / 1080.f));
 		g.pw = PMin((float)w - 40.f, 1060.f * g.s); g.ph = PMin((float)h - 40.f, 820.f * g.s);
 		g.px = (w - g.pw) * .5f; g.py = (h - g.ph) * .5f;
-		g.headH = 64.f * g.s; g.tabH = 46.f * g.s; g.rowH = 44.f * g.s; g.footH = 40.f * g.s;
+		g.headH = 64.f * g.s; g.tabH = 46.f * g.s; g.rowH = 44.f * g.s; g.footH = 66.f * g.s;
 		g.contentY = g.py + g.headH + g.tabH + 8.f * g.s;
 		g.contentH = g.py + g.ph - g.footH - g.contentY;
 		return g;
@@ -434,7 +490,8 @@ namespace
 	{
 		PanelLock l;
 		g_tab = 0; g_sel = 0; g_keys.clear(); g_click = false; g_wheel = 0; g_mx = g_my = -1.f;
-		for (int i = 0; i < 4; ++i) g_scroll[i] = 0;
+		for (int i = 0; i < 5; ++i) g_scroll[i] = 0;
+		g_capture = -1; g_mouseMsgs = 0;
 		g_status.clear();
 		InterlockedExchange(&g_open, 1);
 		_MESSAGE("ESD: painel KHA-OS aberto");
@@ -479,18 +536,29 @@ namespace
 		const float contentTotal = n * g.rowH;
 		const float maxScroll = PMax(0.f, contentTotal - g.contentH);
 
-		// teclado (fila preenchida pelo hook)
+		// teclado (fila preenchida pelo hook): setas ou WASD, Enter/Espaco/E = alterar, Q/R = separador
 		std::vector<int> keys; keys.swap(g_keys);
 		if (g_sel >= n) g_sel = n - 1;
 		if (g_sel < 0) g_sel = 0;
 		for (size_t k = 0; k < keys.size(); ++k)
 		{
 			const int sc = keys[k];
+			if (g_capture >= 0)
+			{
+				if (sc != 1)
+				{
+					ESDSettings::SetFloat(kKeys[g_capture].key, (float)sc); g_dirty = true;
+					SetStatus(std::string(kKeys[g_capture].label) + ": " + DikLabel(sc));
+				}
+				else SetStatus("Captura cancelada");
+				g_capture = -1;
+				continue;
+			}
 			if (sc == 1) { CloseMenu(); return; }				// Esc
-			if (sc == 15 || sc == 209) { g_tab = (g_tab + 1) % 4; g_sel = 0; continue; }	// Tab / PageDown
-			if (sc == 201) { g_tab = (g_tab + 3) % 4; g_sel = 0; continue; }				// PageUp
+			if (sc == 19 || sc == 15 || sc == 209) { g_tab = (g_tab + 1) % kNumTabs; g_sel = 0; break; }			// R / Tab / PageDown
+			if (sc == 16 || sc == 201) { g_tab = (g_tab + kNumTabs - 1) % kNumTabs; g_sel = 0; break; }		// Q / PageUp
 			int dir = 0;
-			if (sc == 200) dir = -1; else if (sc == 208) dir = +1;
+			if (sc == 200 || sc == 17) dir = -1; else if (sc == 208 || sc == 31) dir = +1;						// seta ou W / S
 			if (dir)
 			{
 				int i = g_sel;
@@ -498,16 +566,17 @@ namespace
 				g_sel = i; EnsureVisible(g, g_tab, g_sel);
 				continue;
 			}
+			const bool left = (sc == 203 || sc == 30), right = (sc == 205 || sc == 32), ok = (sc == 28 || sc == 57 || sc == 18);	// A / D, E
 			if (g_sel >= 0 && g_sel < n)
 			{
 				const PRow &r = rows[g_sel];
-				if (sc == 203 && r.type == R_STEP) StepKey(r, -1);
-				else if (sc == 205 && r.type == R_STEP) StepKey(r, +1);
-				else if (sc == 203 && r.type == R_GSTEP) GStep(r, -1);
-				else if (sc == 205 && r.type == R_GSTEP) GStep(r, +1);
-				else if ((sc == 203 || sc == 205) && r.type == R_TOGGLE) ToggleKey(r.key);
-				else if ((sc == 203 || sc == 205) && r.type == R_GTOGGLE) GToggle(r);
-				else if (sc == 28 || sc == 57) Activate(r);
+				if (left && r.type == R_STEP) StepKey(r, -1);
+				else if (right && r.type == R_STEP) StepKey(r, +1);
+				else if (left && r.type == R_GSTEP) GStep(r, -1);
+				else if (right && r.type == R_GSTEP) GStep(r, +1);
+				else if ((left || right) && r.type == R_TOGGLE) ToggleKey(r.key);
+				else if ((left || right) && r.type == R_GTOGGLE) GToggle(r);
+				else if (ok) Activate(r);
 			}
 		}
 
@@ -519,9 +588,9 @@ namespace
 		const bool click = g_click; g_click = false;
 
 		// separadores
-		const float tabW = (g.pw - 48.f * g.s) / 4.f;
+		const float tabW = (g.pw - 48.f * g.s) / (float)kNumTabs;
 		const float tabY = g.py + g.headH;
-		for (int t = 0; t < 4; ++t)
+		for (int t = 0; t < kNumTabs; ++t)
 			if (click && PIn(mx, my, g.px + 24.f * g.s + t * tabW, tabY, tabW - 6.f * g.s, g.tabH - 6.f * g.s)) { g_tab = t; g_sel = 0; g_scroll[t] = 0; return; }
 		// fechar
 		const float closeX = g.px + g.pw - 44.f * g.s, closeY = g.py + 12.f * g.s, closeS = 32.f * g.s;
@@ -534,7 +603,7 @@ namespace
 		b.text(g.px + 28.f * g.s, g.py + 14.f * g.s, 30.f * g.s, kGold, "Eating, Sleeping, Drinking + Animacoes  -  Controlo");
 		b.rect(closeX, closeY, closeS, closeS, kRow); b.frame(closeX, closeY, closeS, closeS, 1.f, kEdge);
 		b.text(closeX + 9.f * g.s, closeY + 2.f * g.s, 24.f * g.s, kRed, "X");
-		for (int t = 0; t < 4; ++t)
+		for (int t = 0; t < kNumTabs; ++t)
 		{
 			const float x = g.px + 24.f * g.s + t * tabW;
 			const bool hov = PIn(mx, my, x, tabY, tabW - 6.f * g.s, g.tabH - 6.f * g.s);
@@ -586,6 +655,16 @@ namespace
 					else if (PIn(mx, my, rg.plusX, y, rg.ctlW, rg.h)) { if (r.type == R_GSTEP) GStep(r, +1); else StepKey(r, +1); g_sel = i; }
 				}
 			}
+			else if (r.type == R_KEY)
+			{
+				const bool cap = (g_capture == r.id);
+				const std::string kl = cap ? std::string("Carrega numa tecla...") : DikLabel((int)ESDSettings::GetFloat(r.key, 0.f));
+				b.text(rg.x + 14.f * g.s, y + 7.f * g.s, px, kText, r.label, rg.w * 0.55f);
+				const float bw = 230.f * g.s, bx = rg.x + rg.w - bw - 8.f * g.s;
+				b.rect(bx, y + 4.f * g.s, bw, rg.h - 8.f * g.s, cap ? 0xFF6A4A1E : kRowSel); b.frame(bx, y + 4.f * g.s, bw, rg.h - 8.f * g.s, 1.f, cap ? kGold : kBlue);
+				b.text(bx + (bw - b.measure(kl, px)) * .5f, y + 7.f * g.s, px, cap ? kGold : kBlue, kl, bw - 12.f * g.s);
+				if (click && hov) { Activate(r); g_sel = i; }
+			}
 			else if (r.type == R_BUTTON)
 			{
 				b.rect(rg.x, y, rg.w, rg.h, hov ? 0xFF35506A : 0xFF2A3F55); b.frame(rg.x, y, rg.w, rg.h, 1.f, kBlue);
@@ -609,8 +688,9 @@ namespace
 		}
 		// rodape
 		const float fy = g.py + g.ph - g.footH + 6.f * g.s;
-		b.text(g.px + 28.f * g.s, fy, 21.f * g.s, kDim, "Rato ou setas  |  Enter = alterar  |  Tab = separador  |  Esc = fechar");
-		if (!g_status.empty() && GetTickCount() - g_statusAt < 6000) b.text(g.px + g.pw * 0.5f, fy, 21.f * g.s, kGreen, g_status, g.pw * 0.5f - 24.f * g.s);
+		b.text(g.px + 28.f * g.s, fy + 30.f * g.s, 19.f * g.s, kDim, "W/S ou setas = mover   A/D = ajustar   E ou Espaco = alterar   Q/R = separador   Esc = fechar", g.pw * 0.62f);
+		{ char dbg[48]; _snprintf(dbg, sizeof dbg, "rato %d,%d (%d)", (int)mx, (int)my, g_mouseMsgs); dbg[sizeof dbg - 1] = 0; b.text(g.px + g.pw - 190.f * g.s, g.py + 16.f * g.s - 2.f * g.s, 15.f * g.s, kDim, dbg); }
+		if (!g_status.empty() && GetTickCount() - g_statusAt < 6000) b.text(g.px + 28.f * g.s, fy, 20.f * g.s, kGreen, g_status, g.pw - 56.f * g.s);
 		// ponteiro proprio (quando o cursor do sistema esta escondido)
 		CURSORINFO ci; ci.cbSize = sizeof ci;
 		if (GetCursorInfo(&ci) && !(ci.flags & CURSOR_SHOWING) && mx >= 0)
@@ -619,6 +699,56 @@ namespace
 			b.tri(mx - 1 * s, my - 1 * s, mx - 1 * s, my + 24 * s, mx + 17 * s, my + 17 * s, 0xFF000000);
 			b.tri(mx, my, mx, my + 21 * s, mx + 14 * s, my + 15 * s, 0xFFFFFFFF);
 		}
+	}
+
+
+	// ---- laboratorio de animacoes: HUD independente do painel (nao bloqueia o jogo) -------------------------------------------------------
+	void LabHud(int w, int h, PBatch &b)
+	{
+		const float s = PMax(0.6f, PMin(1.8f, h / 1080.f));
+		const int kShown = 9;
+		const float pw = 440.f * s, rowH = 30.f * s;
+		const float ph = (150.f + kShown * 30.f + 118.f) * s;
+		const float x = (float)w - pw - 24.f * s, y = 90.f * s;
+		b.rect(x, y, pw, ph, 0xE0101820); b.frame(x, y, pw, ph, 2.f * s, kEdge);
+		b.text(x + 16.f * s, y + 8.f * s, 26.f * s, kGold, "Laboratorio de animacoes", pw - 32.f * s);
+		const int st = (int)ESDSettings::GetFloat("iActivationForceState", 0.0f);
+		char buf[200];
+		_snprintf(buf, sizeof buf, st > 0 ? "Teste: estado %d  %s" : "Teste: desligado (automatico)", st, st > 0 ? ActivationStates::Name(st) : "");
+		buf[sizeof buf - 1] = 0;
+		b.text(x + 16.f * s, y + 44.f * s, 21.f * s, st > 0 ? kGreen : kDim, buf, pw - 32.f * s);
+		UInt32 base = 0; int perk = 0, type = 0;
+		if (Activation::GetLast(&base, &perk, &type)) _snprintf(buf, sizeof buf, "Alvo: %08X  tipo %d  perk 0x%X", (unsigned)base, type, (unsigned)perk);
+		else _snprintf(buf, sizeof buf, "Alvo: interage com um objeto");
+		buf[sizeof buf - 1] = 0;
+		b.text(x + 16.f * s, y + 72.f * s, 21.f * s, kText, buf, pw - 32.f * s);
+		// lista de estados em janela, com o atual destacado
+		const int total = ActivationStates::kCount + 1;
+		int cur = 0;
+		for (int i = 0; i < ActivationStates::kCount; ++i) if (ActivationStates::kStates[i] == st) cur = i + 1;
+		int start = cur - kShown / 2;
+		if (start > total - kShown) start = total - kShown;
+		if (start < 0) start = 0;
+		float ly = y + 108.f * s;
+		for (int k = 0; k < kShown && start + k < total; ++k)
+		{
+			const int idx = start + k;
+			const bool sel = (idx == cur);
+			b.rect(x + 12.f * s, ly, pw - 24.f * s, rowH - 3.f * s, sel ? kRowSel : kRow);
+			if (sel) b.frame(x + 12.f * s, ly, pw - 24.f * s, rowH - 3.f * s, 1.f, kGold);
+			if (idx == 0) _snprintf(buf, sizeof buf, "Automatico");
+			else _snprintf(buf, sizeof buf, "%d  %s", ActivationStates::kStates[idx - 1], ActivationStates::Name(ActivationStates::kStates[idx - 1]));
+			buf[sizeof buf - 1] = 0;
+			b.text(x + 22.f * s, ly + 3.f * s, 20.f * s, sel ? kGold : kText, buf, pw - 44.f * s);
+			ly += rowH;
+		}
+		ly += 6.f * s;
+		_snprintf(buf, sizeof buf, "%s / %s: mudar estado", DikLabel((int)ESDSettings::GetFloat("iActivationDownKey", 74.f)).c_str(), DikLabel((int)ESDSettings::GetFloat("iActivationUpKey", 78.f)).c_str());
+		buf[sizeof buf - 1] = 0; b.text(x + 16.f * s, ly, 19.f * s, kDim, buf, pw - 32.f * s);
+		_snprintf(buf, sizeof buf, "%s: guardar este objeto   %s: guardar a categoria", DikLabel((int)ESDSettings::GetFloat("iActivationBindKey", 55.f)).c_str(), DikLabel((int)ESDSettings::GetFloat("iActivationBindPerkKey", 181.f)).c_str());
+		buf[sizeof buf - 1] = 0; b.text(x + 16.f * s, ly + 24.f * s, 19.f * s, kDim, buf, pw - 32.f * s);
+		char bm[160]; unsigned long tk = 0;
+		if (Activation::GetBindMsg(bm, sizeof bm, &tk) && GetTickCount() - tk < 8000) b.text(x + 16.f * s, ly + 52.f * s, 20.f * s, kGreen, bm, pw - 32.f * s);
 	}
 
 	// ---- input: bloqueia o jogo enquanto o painel esta aberto (mesmo ponto que o AnimStance) ----------------------------------------
@@ -686,6 +816,7 @@ namespace
 }
 
 void Khaos::Install() { InitCs(); InstallHook(); }
+void Khaos::ToggleLab() { InterlockedExchange(&g_lab, g_lab ? 0 : 1); _MESSAGE(g_lab ? "ESD: laboratorio de animacoes aberto" : "ESD: laboratorio de animacoes fechado"); }
 
 // ---- KHA-OS plugin API v2 --------------------------------------------------------------------------------------------------------------
 KHAOS_ABI bool KHAOS_Query(KHAOS_PluginInfo *info)
@@ -715,8 +846,7 @@ KHAOS_ABI bool KHAOS_IsMenuOpen() { return g_open != 0; }
 
 KHAOS_ABI void KHAOS_RenderFrame(void *hwnd, void *device, int width, int height)
 {
-	(void)hwnd;
-	if (!g_open || !device || width < 640 || height < 480) return;
+	if ((!g_open && !g_lab) || !device || width < 640 || height < 480) return;
 	InitCs();
 	PanelLock l;
 	IDirect3DDevice9 *dev = (IDirect3DDevice9 *)device;
@@ -729,7 +859,25 @@ KHAOS_ABI void KHAOS_RenderFrame(void *hwnd, void *device, int width, int height
 		if (!BuildFont(dev)) { _MESSAGE("ESD: painel KHA-OS: nao foi possivel criar a fonte"); CloseMenu(); return; }
 	}
 	PBatch b; b.v.reserve(4096);
-	PanelFrame(dev, width, height, b);
+	if (g_open)
+	{
+		// o rato: usa as mensagens do KHA-OS; se nao chegarem, le o cursor do sistema
+		HWND hw = (HWND)hwnd;
+		static bool s_wasDown = false;
+		if (hw && GetForegroundWindow() == hw)
+		{
+			POINT pt; RECT rc;
+			if (g_mouseMsgs == 0 && GetCursorPos(&pt) && ScreenToClient(hw, &pt) && GetClientRect(hw, &rc) && rc.right > 0 && rc.bottom > 0)
+			{
+				g_mx = pt.x * (float)width / rc.right; g_my = pt.y * (float)height / rc.bottom;
+			}
+			const bool down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+			if (g_mouseMsgs == 0 && down && !s_wasDown) g_click = true;
+			s_wasDown = down;
+		}
+		PanelFrame(dev, width, height, b);
+	}
+	if (g_lab) LabHud(width, height, b);
 	if (b.v.empty()) return;
 	IDirect3DStateBlock9 *sb = NULL;
 	if (FAILED(dev->CreateStateBlock(D3DSBT_ALL, &sb)) || !sb) return;
@@ -749,6 +897,7 @@ KHAOS_ABI bool KHAOS_ProcessWndProc(void *hwnd, unsigned int msg, uintptr_t wp, 
 	if (msg < 0x0200 || msg > 0x020E) return false;			// nao e mensagem de rato
 	InitCs();
 	PanelLock l;
+	++g_mouseMsgs;
 	RECT rc; float sx = 1.f, sy = 1.f;
 	if (hwnd && GetClientRect((HWND)hwnd, &rc) && rc.right > 0 && rc.bottom > 0 && g_w > 0) { sx = (float)g_w / rc.right; sy = (float)g_h / rc.bottom; }
 	if (msg == 0x020A /*WM_MOUSEWHEEL*/)

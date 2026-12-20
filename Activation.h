@@ -20,6 +20,7 @@ namespace Activation
 	bool GetLast(UInt32 *base, int *perk, int *type);
 	float AAGet(UInt32 local, float fallback);		// variaveis globais do ActivationAnimations.esp (as do MCM original)
 	bool AASet(UInt32 local, float value);
+	bool GetBindMsg(char *out, size_t n, unsigned long *tick);
 	bool BindLast(bool perkLevel, int state, char *msg, size_t n);
 	void FaceObject(VMState *state, TESObjectREFR *obj);
 }

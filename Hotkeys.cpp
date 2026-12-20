@@ -19,6 +19,7 @@
 #include "Overlay.h"
 #include "ActivationStates.h"
 #include "Activation.h"
+#include "Khaos.h"
 
 namespace
 {
@@ -186,8 +187,8 @@ namespace
 	{
 		bool mealsDown = false;
 		int tick = 0;
-		UINT mealsVk = 0, toggleVk = 0, upVk = 0, downVk = 0, bindVk = 0, bindPerkVk = 0;
-		bool upDown = false, downDown = false, bindDown = false, bindPerkDown = false;
+		UINT mealsVk = 0, toggleVk = 0, upVk = 0, downVk = 0, bindVk = 0, bindPerkVk = 0, labVk = 0;
+		bool upDown = false, downDown = false, bindDown = false, bindPerkDown = false, labDown = false;
 		DWORD holdMs = 600, toggleSince = 0;
 		bool toggleFired = false;
 		for (;;)
@@ -201,10 +202,11 @@ namespace
 				downVk = VirtualKey((int)ESDSettings::GetFloat("iActivationDownKey", 74.0f));
 				bindVk = VirtualKey((int)ESDSettings::GetFloat("iActivationBindKey", 55.0f));
 				bindPerkVk = VirtualKey((int)ESDSettings::GetFloat("iActivationBindPerkKey", 181.0f));
+				labVk = VirtualKey((int)ESDSettings::GetFloat("iLabKey", 210.0f));
 				float s = ESDSettings::GetFloat("fWidgetToggleSeconds", 0.6f);
 				holdMs = (DWORD)((s < 0.2f ? 0.2f : s) * 1000.0f);
 			}
-			if (!GameHasFocus()) { mealsDown = false; toggleSince = 0; toggleFired = false; upDown = downDown = bindDown = bindPerkDown = false; continue; }
+			if (!GameHasFocus()) { mealsDown = false; toggleSince = 0; toggleFired = false; upDown = downDown = bindDown = bindPerkDown = labDown = false; continue; }
 
 			const SKSEPlugin *plugin = SKSEPlugin::GetSingleton();
 			const SKSETaskInterface *task = plugin ? plugin->GetInterface<SKSETaskInterface>() : nullptr;
@@ -243,6 +245,12 @@ namespace
 				bool down = (GetAsyncKeyState((int)downVk) & 0x8000) != 0;
 				if (down && !downDown && task) task->AddTask(&g_downTask);
 				downDown = down;
+			}
+			if (labVk)
+			{
+				bool down = (GetAsyncKeyState((int)labVk) & 0x8000) != 0;
+				if (down && !labDown) Khaos::ToggleLab();
+				labDown = down;
 			}
 			if (bindVk)
 			{

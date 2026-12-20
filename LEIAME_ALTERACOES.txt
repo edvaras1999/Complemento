@@ -1,11 +1,12 @@
-Substitui estes 12 ficheiros no repositorio (inclui o ESDPlugin.vcxproj, que agora lista Khaos.cpp e Khaos.h) e compila.
+Substitui estes 12 ficheiros no repositorio e compila (substitui o v7).
 
-NOVO: painel de controlo no KHA-OS (substitui o MCM)
-- O KHA-OS (API v2, como no AnimStance) chama KHAOS_Query / KHAOS_ToggleMenu / KHAOS_RenderFrame / KHAOS_ProcessWndProc, que estao em Khaos.cpp.
-- No menu do KHA-OS aparece "ESD + Animacoes LE". Tambem pode abrir-se com uma tecla: iPanelKey no Settings.json (codigo DIK; 0 = so pelo KHA-OS).
-- Separadores: Necessidades | HUD | Acoes (ESD) | Ativacao. Rato (clique, roda), setas, Enter, Tab/PageUp/PageDown, Esc.
-- Ativacao: as regras do MCM original (altura da cabeca, percentagens, velocidade, virar, terceira pessoa, arma na mao, portas trancadas)
-  sao lidas e gravadas nas variaveis do ActivationAnimations.esp, e o seletor de estado de teste com os botoes
-  "Guardar: este objeto / toda a categoria" escreve no ActivationMap.txt.
-- Log: "painel KHA-OS aberto/fechado", "captura de teclas ligada".
-Nada disto foi compilado nem testado em jogo (nao tenho o KHA-OS aqui): se algo nao compilar, manda os PRIMEIROS ERROS.
+PAINEL KHA-OS
+- Teclado: W/S ou setas = mover, A/D ou setas = ajustar valores, E / Espaco / Enter = alterar, Q/R (ou PgUp/PgDn/Tab) = mudar de separador, Esc = fechar.
+- Rato: usa as mensagens do KHA-OS e, se nao chegarem, le o cursor do sistema (o canto superior direito mostra "rato X,Y (N)"; N = mensagens recebidas).
+- Novo separador "Teclas": escolhe as teclas do laboratorio e dos atalhos (clica ou Enter e carrega na tecla nova).
+- Log: "painel: fonte '...' (adv: A=.. W=.. i=.. espaco=..)" para diagnosticar as letras sobrepostas.
+
+LABORATORIO DE ANIMACOES (HUD independente do painel)
+- Abre/fecha com a tecla iLabKey (por omissao Insert; muda-se no separador Teclas). Nao bloqueia o jogo.
+- Mostra o estado de teste, o ultimo objeto (base, tipo, perk), a lista de estados e as teclas.
+- As teclas de teste continuam a ser as de antes (Numpad + / -, * guarda o objeto, / guarda a categoria) ou as que escolheres.

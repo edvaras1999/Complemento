@@ -400,6 +400,16 @@ namespace Activation
 	}
 
 	// Guarda no ActivationMap.txt a regra "ultimo objeto -> estado" (ou "ultima categoria -> estado") e aplica-a logo.
+	std::string g_bindMsg;
+	unsigned long g_bindTick = 0;
+	bool GetBindMsg(char *out, size_t n, unsigned long *tick)
+	{
+		if (g_bindMsg.empty()) return false;
+		_snprintf(out, n, "%s", g_bindMsg.c_str()); out[n - 1] = 0;
+		if (tick) *tick = g_bindTick;
+		return true;
+	}
+
 	bool BindLast(bool perkLevel, int state, char *msg, size_t n)
 	{
 		if (!g_lastBase) { _snprintf(msg, n, "Ainda nao interagiste com nenhum objeto"); return false; }
@@ -418,6 +428,7 @@ namespace Activation
 			_snprintf(msg, n, "Objeto %08X -> estado %d guardado", (unsigned)g_lastBase, state);
 		}
 		fclose(f);
+		g_bindMsg = msg; g_bindTick = GetTickCount();
 		_MESSAGE("ESD: [ativacao] %s", msg);
 		return true;
 	}
